@@ -56,6 +56,7 @@ export function ManagerMembersPage() {
   const [memModal, setMemModal] = useState(false);
   const [residenceId, setResidenceId] = useState('');
   const [name, setName] = useState('');
+  const [memberUsername, setMemberUsername] = useState('');
   const [memberType, setMemberType] = useState<MemberType>('CONSUMER');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -140,12 +141,14 @@ export function ManagerMembersPage() {
     const res = await api.createMember({
       residenceId: Number(residenceId),
       name: name.trim(),
+      username: memberUsername.trim() || undefined,
       memberType,
       email: email.trim() || undefined,
       phone: phone.trim() || undefined,
     });
     setCreatedCredential(res);
     setName('');
+    setMemberUsername('');
     setEmail('');
     setPhone('');
     await load();
@@ -165,12 +168,6 @@ export function ManagerMembersPage() {
     const res = await api.resetPassword({ userId: resetTarget.id, newPassword: customPassword });
     setResetMessage(res.message);
     setCustomPassword('');
-  };
-
-  const handleStatusToggle = async (member: MemberResponse) => {
-    const next: AccountStatus = member.accountStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    await api.updateMemberStatus(member.id, next);
-    await load();
   };
 
   const handleCsvRun = async (commit: boolean) => {
@@ -439,26 +436,34 @@ export function ManagerMembersPage() {
                         <td className="py-3 px-4">
                           <StatusBadge status={m.accountStatus} />
                         </td>
-                        <td className="py-3 px-4 text-right space-x-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setResetTarget(m);
-                              setCustomPassword('');
-                              setResetMessage(null);
-                            }}
-                            title="Reset password"
-                          >
-                            <KeyRound className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleStatusToggle(m)}
-                          >
-                            {m.accountStatus === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                          </Button>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setResetTarget(m);
+                                setCustomPassword('');
+                                setResetMessage(null);
+                              }}
+                              title="Reset password"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                            </Button>
+                            <select
+                              aria-label={`Account status for ${m.username}`}
+                              className="h-8 px-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium"
+                              value={m.accountStatus}
+                              onChange={async (e) => {
+                                await api.updateMemberStatus(m.id, e.target.value as AccountStatus);
+                                await load();
+                              }}
+                            >
+                              <option value="ACTIVE">ACTIVE</option>
+                              <option value="INACTIVE">INACTIVE</option>
+                              <option value="LOCKED">LOCKED</option>
+                            </select>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -581,6 +586,16 @@ export function ManagerMembersPage() {
                 className={inputClass}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="mem-user" className={labelClass}>Username (optional)</label>
+              <input
+                id="mem-user"
+                className={inputClass}
+                value={memberUsername}
+                onChange={(e) => setMemberUsername(e.target.value)}
+                placeholder="Defaults to BLOCK-FLAT (e.g. A-101)"
               />
             </div>
             <div>

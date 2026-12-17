@@ -21,20 +21,11 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import type { CommunityResponse, MonthlyTrendPoint, PublicStatsResponse } from '../types/api';
+import type { CommunityResponse, PublicStatsResponse } from '../types/api';
 import { Button, Card, StatusBadge } from '../components/ui';
 import { SunShareLogo } from '../components/SunShareLogo';
-import { GenerationVsConsumptionChart } from '../components/charts/EnergyCharts';
+import { PublicStatsBarChart } from '../components/charts/EnergyCharts';
 import { RegisterCommunityModal } from '../components/RegisterCommunityModal';
-
-const PREVIEW_TREND: MonthlyTrendPoint[] = [
-  { month: '2026-07', generationKwh: 1240, consumptionKwh: 980 },
-  { month: '2026-08', generationKwh: 1385, consumptionKwh: 1020 },
-  { month: '2026-09', generationKwh: 1490, consumptionKwh: 940 },
-  { month: '2026-10', generationKwh: 1612.4, consumptionKwh: 890 },
-  { month: '2026-11', generationKwh: 1476.7, consumptionKwh: 842.8 },
-  { month: '2026-12', generationKwh: 1320, consumptionKwh: 790 },
-];
 
 export function LandingPage() {
   const { user } = useAuth();
@@ -73,11 +64,6 @@ export function LandingPage() {
         viewport: { once: true, margin: '-60px' },
         transition: { duration: 0.45, ease: 'easeOut' as const },
       };
-
-  const estimatedCompleteness =
-    stats && stats.participatingResidences > 0
-      ? Math.min(100, Math.round((stats.registeredInstallations / stats.participatingResidences) * 100 + 50))
-      : 75;
 
   return (
     <div id="home" className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#101828]">
@@ -277,13 +263,13 @@ export function LandingPage() {
                     </div>
                     <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between">
                       <div>
-                        <p className="text-xs font-medium text-[#64748B]">Approved Arrays</p>
+                        <p className="text-xs font-medium text-[#64748B]">Approved Installations</p>
                         <p className="mt-0.5 font-mono-num text-xl font-bold text-[#101828]">
                           {stats ? stats.registeredInstallations : '—'}
                         </p>
                       </div>
                       <span className="px-2.5 py-1 rounded-lg bg-[#C9F75D] text-[#082C65] text-xs font-semibold">
-                        CEA Verified
+                        {stats ? `${stats.registeredCommunities} Communities` : '—'}
                       </span>
                     </div>
                   </div>
@@ -291,13 +277,13 @@ export function LandingPage() {
                   <div className="lg:col-span-8">
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-xs font-semibold text-[#101828]">
-                        Community Generation (Green) vs Consumption (Blue)
+                        Approved Generation (Green) vs Recorded Consumption (Blue)
                       </p>
                       <span className="text-[11px] text-[#64748B]">
-                        {fromDemo ? 'Demonstration trend sample' : 'Approved monthly records'}
+                        {fromDemo ? 'Development Mock Totals' : 'GET /api/public/stats'}
                       </span>
                     </div>
-                    <GenerationVsConsumptionChart data={PREVIEW_TREND} />
+                    <PublicStatsBarChart stats={stats} />
                   </div>
                 </div>
               </div>
@@ -362,21 +348,24 @@ export function LandingPage() {
             <Card className="md:col-span-3 p-6 flex flex-col justify-between">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                  Reading Completeness
+                  Active Microgrids
                 </span>
                 <p className="mt-4 font-mono-num text-3xl font-bold text-[#101828]">
-                  {estimatedCompleteness}%
+                  {stats ? stats.registeredCommunities : '—'}
                 </p>
               </div>
-              <div className="mt-4">
-                <div className="h-2 rounded-full bg-[#EAF3FF] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#16A34A]"
-                    style={{ width: `${estimatedCompleteness}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-[#64748B]">
-                  {stats ? stats.registeredInstallations : '—'} approved installations tracked
+              <div className="mt-4 pt-3 border-t border-[#E2E8F0] text-xs text-[#64748B] space-y-1">
+                <p className="font-mono-num">
+                  <strong className="text-[#101828]">
+                    {stats ? stats.participatingResidences : '—'}
+                  </strong>{' '}
+                  participating residences
+                </p>
+                <p className="font-mono-num">
+                  <strong className="text-[#16A34A]">
+                    {stats ? stats.registeredInstallations : '—'}
+                  </strong>{' '}
+                  approved installations
                 </p>
               </div>
             </Card>
@@ -512,19 +501,19 @@ export function LandingPage() {
               {[
                 {
                   icon: Sun,
-                  badge: 'SHARED SOLAR',
+                  badge: 'SOLAR_INTEREST',
                   title: 'Shared Roof Installations',
                   desc: 'Match residents seeking clean generation capacity with available common terrace bays and microgrid metering.',
                 },
                 {
                   icon: Users,
-                  badge: 'GROUP PURCHASE',
+                  badge: 'GROUP_PURCHASE',
                   title: 'Group Solar Procurement',
                   desc: 'Coordinate bulk inverter and panel vendor quotes across multiple blocks to lower installation costs.',
                 },
                 {
                   icon: Lightbulb,
-                  badge: 'ENERGY SAVING',
+                  badge: 'ENERGY_SAVING',
                   title: 'Conservation Programmes',
                   desc: 'Share practical load-shifting tips, inverter maintenance schedules, and community-wide efficiency milestones.',
                 },

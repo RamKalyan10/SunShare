@@ -1142,9 +1142,14 @@ export const demoStore = {
     };
   },
 
-  getCommunityInsights(communityId: number): CommunityInsightResponse {
+  getCommunityInsights(communityId: number, from?: string, to?: string): CommunityInsightResponse {
     const community = db.communities.find((c) => c.id === communityId) || db.communities[0];
-    const readings = db.readings.filter((r) => r.communityId === community.id);
+    const readings = db.readings.filter((r) => {
+      if (r.communityId !== community.id) return false;
+      if (from && r.periodStart < from) return false;
+      if (to && r.periodEnd > to) return false;
+      return true;
+    });
     const gen = readings
       .filter((r) => r.status === 'APPROVED' && r.readingType === 'PRODUCTION')
       .reduce((a, b) => a + b.effectiveKwh, 0);
@@ -1153,6 +1158,10 @@ export const demoStore = {
       .reduce((a, b) => a + b.effectiveKwh, 0);
     const resCount = db.residences.filter((r) => r.communityId === community.id).length;
     const members = db.users.filter((u) => u.communityId === community.id && u.role === 'MEMBER');
+    const approvedCount = db.readings.filter(
+      (r) => r.communityId === community.id && r.status === 'APPROVED'
+    ).length;
+    const completeness = resCount > 0 ? Math.min(100, Math.round(((approvedCount * 100) / resCount) * 100) / 100) : 0;
     return {
       communityId: community.id,
       communityName: community.name,
@@ -1165,21 +1174,32 @@ export const demoStore = {
       activeProsumersCount: members.filter((m) => m.memberType === 'PROSUMER').length,
       consumersCount: members.filter((m) => m.memberType === 'CONSUMER').length,
       totalResidencesCount: resCount,
-      pendingReadingApprovalsCount: readings.filter((r) => r.status === 'PENDING_REVIEW').length,
+      pendingReadingApprovalsCount: db.readings.filter(
+        (r) => r.communityId === community.id && r.status === 'PENDING_REVIEW'
+      ).length,
       openAnomaliesCount: db.anomalies.filter((a) => a.status === 'OPEN').length,
-      readingCompletenessPercent: 75.0,
+      readingCompletenessPercent: completeness,
     };
   },
 
-  getMonthlyTrends(): MonthlyTrendPoint[] {
-    return [
-      { month: '2026-07', generationKwh: 1240, consumptionKwh: 980 },
-      { month: '2026-08', generationKwh: 1385, consumptionKwh: 1020 },
-      { month: '2026-09', generationKwh: 1490, consumptionKwh: 940 },
-      { month: '2026-10', generationKwh: 1612.4, consumptionKwh: 890 },
-      { month: '2026-11', generationKwh: 1476.7, consumptionKwh: 842.8 },
-      { month: '2026-12', generationKwh: 1320, consumptionKwh: 790 },
-    ];
+  getMonthlyTrends(communityId = 1, from?: string, to?: string): MonthlyTrendPoint[] {
+    const byMonth = new Map<string, { generationKwh: number; consumptionKwh: number }>();
+    for (const r of db.readings) {
+      if (r.communityId !== communityId || r.status !== 'APPROVED') continue;
+      if (from && r.periodStart < from) continue;
+      if (to && r.periodEnd > to) continue;
+      const month = r.periodStart.slice(0, 7);
+      const entry = byMonth.get(month) || { generationKwh: 0, consumptionKwh: 0 };
+      if (r.readingType === 'PRODUCTION') {
+        entry.generationKwh = Number((entry.generationKwh + r.effectiveKwh).toFixed(2));
+      } else {
+        entry.consumptionKwh = Number((entry.consumptionKwh + r.effectiveKwh).toFixed(2));
+      }
+      byMonth.set(month, entry);
+    }
+    return Array.from(byMonth.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, v]) => ({ month, ...v }));
   },
 
   getInstallationSummaries(communityId: number): InstallationSummaryPoint[] {
@@ -1233,13 +1253,13 @@ export const demoStore = {
 
   getEmissionReport(communityId: number, from?: string, to?: string): EmissionReportResponse {
     const community = db.communities.find((c) => c.id === communityId) || db.communities[0];
-    const insight = this.getCommunityInsights(community.id);
+    const insight = this.getCommunityInsights(community.id, from, to);
     const avoided = Number((insight.totalApprovedGenerationKwh * EMISSION_FACTOR).toFixed(2));
     return {
       communityId: community.id,
       communityName: community.name,
-      fromDate: from || '2026-01-01',
-      toDate: to || '2026-12-31',
+      fromDate: from || 'All time',
+      toDate: to || 'Present',
       approvedGenerationKwh: insight.totalApprovedGenerationKwh,
       approvedConsumptionKwh: insight.totalApprovedConsumptionKwh,
       emissionFactorKgPerKwh: EMISSION_FACTOR,
@@ -1247,7 +1267,7 @@ export const demoStore = {
       emissionFactorEffectiveFrom: '2024-01-01',
       estimatedAvoidedEmissionsKgCo2: avoided,
       methodologyDisclosure:
-        'Calculated as approved solar generation (kWh) × active grid emission factor (0.7160 kg CO₂/kWh). Reflects community-verified generation records.',
+        'Avoided emissions are estimated by multiplying approved renewable generation (kWh) by the configured grid emission factor. Figures represent informational estimates, not verified carbon credits.',
     };
   },
 

@@ -36,11 +36,14 @@ export function MemberReadingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = `${today.slice(0, 7)}-01`;
+
   const [submitOpen, setSubmitOpen] = useState(false);
   const [readingType, setReadingType] = useState<ReadingType>('CONSUMPTION');
   const [installationId, setInstallationId] = useState<string>('');
-  const [periodStart, setPeriodStart] = useState('2026-12-01');
-  const [periodEnd, setPeriodEnd] = useState('2026-12-15');
+  const [periodStart, setPeriodStart] = useState(monthStart);
+  const [periodEnd, setPeriodEnd] = useState(today);
   const [quantityKwh, setQuantityKwh] = useState('');
   const [readingMode, setReadingMode] = useState<ReadingMode>('PERIOD_VALUE');
   const [sourceType, setSourceType] = useState<SourceType>('GRID_METER');
@@ -338,6 +341,7 @@ export function MemberReadingsPage() {
                 id="read-start"
                 type="date"
                 required
+                max={today}
                 className={inputClass}
                 value={periodStart}
                 onChange={(e) => setPeriodStart(e.target.value)}
@@ -349,6 +353,7 @@ export function MemberReadingsPage() {
                 id="read-end"
                 type="date"
                 required
+                max={today}
                 className={inputClass}
                 value={periodEnd}
                 onChange={(e) => setPeriodEnd(e.target.value)}
@@ -484,6 +489,24 @@ export function MemberReadingsPage() {
               <p><strong>Meter:</strong> {historyTarget.meterIdentifier} ({historyTarget.readingMode})</p>
               <p><strong>Period:</strong> {historyTarget.periodStart} → {historyTarget.periodEnd}</p>
               <p><strong>Quantity:</strong> {historyTarget.quantityKwh} kWh (Effective: {historyTarget.effectiveKwh} kWh)</p>
+              {historyTarget.evidences.length > 0 && (
+                <p>
+                  <strong>Evidence:</strong>{' '}
+                  {historyTarget.evidences
+                    .map((ev) => `${ev.originalFilename} (${ev.evidenceType})`)
+                    .join(', ')}
+                </p>
+              )}
+              {historyTarget.anomalies.length > 0 && (
+                <div className="pt-1 space-y-1 text-[#DC2626]">
+                  <strong>Data-Quality Alerts:</strong>
+                  {historyTarget.anomalies.map((a) => (
+                    <p key={a.id}>
+                      [{a.severity}] {a.anomalyType} ({a.status}): {a.description}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
             {historyItems.length === 0 ? (
               <p className="text-xs text-[var(--text-muted)]">No review decisions recorded yet.</p>

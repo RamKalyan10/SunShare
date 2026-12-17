@@ -14,8 +14,8 @@ import {
 
 export function ManagerReportsPage() {
   const { showToast } = useToast();
-  const [from, setFrom] = useState('2026-01-01');
-  const [to, setTo] = useState('2026-12-31');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [report, setReport] = useState<EmissionReportResponse | null>(null);
   const [insight, setInsight] = useState<CommunityInsightResponse | null>(null);
   const [loading, setLoading] = useState(true);

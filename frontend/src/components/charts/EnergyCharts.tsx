@@ -13,7 +13,70 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { InstallationSummaryPoint, MonthlyTrendPoint } from '../../types/api';
+import type { InstallationSummaryPoint, MonthlyTrendPoint, PublicStatsResponse } from '../../types/api';
+
+/**
+ * Public Landing Overview BarChart driven strictly by GET /api/public/stats.
+ */
+export function PublicStatsBarChart({ stats }: { stats: PublicStatsResponse | null }) {
+  if (!stats) {
+    return (
+      <div className="h-60 flex items-center justify-center text-xs text-[#64748B]">
+        Loading public platform totals...
+      </div>
+    );
+  }
+
+  const data = [
+    {
+      metric: 'Approved Generation',
+      kwh: Number(stats.approvedGenerationKwh) || 0,
+      fill: '#16A34A',
+    },
+    {
+      metric: 'Recorded Consumption',
+      kwh: Number(stats.totalRecordedConsumptionKwh) || 0,
+      fill: '#0754C8',
+    },
+  ];
+
+  return (
+    <div className="h-60 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 12, right: 16, left: 0, bottom: 0 }} barSize={56}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+          <XAxis
+            dataKey="metric"
+            tick={{ fontSize: 12, fill: '#101828', fontWeight: 600 }}
+            axisLine={{ stroke: '#E2E8F0' }}
+            tickLine={false}
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: '#64748B' }}
+            axisLine={false}
+            tickLine={false}
+            unit=" kWh"
+            width={68}
+          />
+          <Tooltip
+            contentStyle={{
+              backgroundColor: '#FFFFFF',
+              borderColor: '#E2E8F0',
+              borderRadius: '12px',
+              fontSize: '12px',
+            }}
+            formatter={(val: number) => [`${Number(val).toLocaleString()} kWh`, 'Verified Total']}
+          />
+          <Bar dataKey="kwh" radius={[10, 10, 0, 0]}>
+            {data.map((entry) => (
+              <Cell key={entry.metric} fill={entry.fill} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 /**
  * Green (#16A34A) = Renewable Generation
@@ -151,8 +214,8 @@ export function CommunityMixDonutChart({
 
   const slices = [
     { name: 'Est. Self-Consumption', value: selfConsumptionKwh, color: '#16A34A' },
-    { name: 'Solar Generation Surplus', value: surplusOrExport, color: '#C9F75D' },
-    { name: 'Net Grid Consumption', value: netGridImport, color: '#0754C8' },
+    { name: 'Excess Generation', value: surplusOrExport, color: '#C9F75D' },
+    { name: 'Remaining Grid Consumption', value: netGridImport, color: '#0754C8' },
   ].filter((s) => s.value > 0);
 
   if (slices.length === 0) {

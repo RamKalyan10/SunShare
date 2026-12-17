@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Eye, Plus, Search, Sun } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type {
   InstallationRequest,
   InstallationResponse,
+  InstallationSummaryPoint,
   InstallationType,
   ReadingResponse,
 } from '../../types/api';
@@ -22,6 +24,7 @@ import {
 } from '../../components/ui';
 
 export function MemberInstallationsPage() {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const [mine, setMine] = useState<InstallationResponse[]>([]);
   const [explorer, setExplorer] = useState<InstallationResponse[]>([]);
@@ -47,6 +50,7 @@ export function MemberInstallationsPage() {
 
   const [detailTarget, setDetailTarget] = useState<InstallationResponse | null>(null);
   const [detailReadings, setDetailReadings] = useState<ReadingResponse[]>([]);
+  const [detailSummary, setDetailSummary] = useState<InstallationSummaryPoint | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,12 +88,18 @@ export function MemberInstallationsPage() {
   }, [explorer, search]);
 
   const openDetail = async (id: number) => {
-    const [inst, myReadings] = await Promise.all([
+    const [inst, summaries] = await Promise.all([
       api.getInstallation(id),
-      api.getMyReadings(0, 50),
+      api.getInstallationInsights(),
     ]);
     setDetailTarget(inst);
-    setDetailReadings(myReadings.content.filter((r) => r.installationId === id));
+    setDetailSummary(summaries.find((s) => s.installationId === id) || null);
+    if (inst.ownerId && user && inst.ownerId === user.id) {
+      const myReadings = await api.getMyReadings(0, 50);
+      setDetailReadings(myReadings.content.filter((r) => r.installationId === id));
+    } else {
+      setDetailReadings([]);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -393,26 +403,42 @@ export function MemberInstallationsPage() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-bold text-[#101828]">Historical Readings ({detailReadings.length})</p>
-              {detailReadings.length === 0 ? (
-                <p className="text-xs text-[#64748B]">No production readings logged for this installation yet.</p>
-              ) : (
-                detailReadings.map((r) => (
-                  <div
-                    key={r.id}
-                    className="p-3 rounded-xl border border-[#E2E8F0] flex items-center justify-between text-xs"
-                  >
-                    <span className="font-mono-num text-[#64748B]">
-                      {r.periodStart} → {r.periodEnd}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono-num font-bold text-[#16A34A]">
-                        {r.effectiveKwh.toLocaleString()} kWh
-                      </span>
-                      <StatusBadge status={r.status} />
-                    </div>
-                  </div>
-                ))
+              {detailSummary && (
+                <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#16A34A]/25 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#101828]">Approved Generation Total</span>
+                  <span className="font-mono-num font-bold text-[#16A34A]">
+                    {detailSummary.approvedGenerationKwh.toLocaleString()} kWh
+                  </span>
+                </div>
+              )}
+              {detailTarget.ownerId === user?.id && (
+                <>
+                  <p className="text-xs font-bold text-[#101828]">
+                    My Historical Readings ({detailReadings.length})
+                  </p>
+                  {detailReadings.length === 0 ? (
+                    <p className="text-xs text-[#64748B]">
+                      No production readings logged for this installation yet.
+                    </p>
+                  ) : (
+                    detailReadings.map((r) => (
+                      <div
+                        key={r.id}
+                        className="p-3 rounded-xl border border-[#E2E8F0] flex items-center justify-between text-xs"
+                      >
+                        <span className="font-mono-num text-[#64748B]">
+                          {r.periodStart} → {r.periodEnd}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-num font-bold text-[#16A34A]">
+                            {r.effectiveKwh.toLocaleString()} kWh
+                          </span>
+                          <StatusBadge status={r.status} />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </>
               )}
             </div>
           </div>

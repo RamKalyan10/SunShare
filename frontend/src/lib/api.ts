@@ -560,7 +560,7 @@ export const api = {
 
   async getCommunityInsights(from?: string, to?: string): Promise<CommunityInsightResponse> {
     if (demoGetter().isDemo) {
-      return demoStore.getCommunityInsights(requireDemoUser().communityId || 1);
+      return demoStore.getCommunityInsights(requireDemoUser().communityId || 1, from, to);
     }
     return call(
       async () =>
@@ -573,7 +573,9 @@ export const api = {
   },
 
   async getMonthlyTrends(from?: string, to?: string): Promise<MonthlyTrendPoint[]> {
-    if (demoGetter().isDemo) return demoStore.getMonthlyTrends();
+    if (demoGetter().isDemo) {
+      return demoStore.getMonthlyTrends(requireDemoUser().communityId || 1, from, to);
+    }
     return call(
       async () =>
         (

@@ -15,12 +15,16 @@ import {
   inputClass,
   labelClass,
   Modal,
+  Pagination,
   SkeletonRows,
   StatusBadge,
 } from '../../components/ui';
 
 export function PlatformAdminPage() {
   const [statusFilter, setStatusFilter] = useState<CommunityStatus | ''>('');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [communities, setCommunities] = useState<CommunityResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,14 +44,16 @@ export function PlatformAdminPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getPlatformCommunities(statusFilter || undefined, 0, 50);
+      const res = await api.getPlatformCommunities(statusFilter || undefined, page, 20);
       setCommunities(res.content);
+      setTotalPages(res.totalPages);
+      setTotalElements(res.totalElements);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load communities');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   useEffect(() => {
     load();
@@ -95,7 +101,10 @@ export function PlatformAdminPage() {
           aria-label="Filter communities by status"
           className={`${inputClass} w-44 h-9 text-xs`}
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as CommunityStatus | '')}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as CommunityStatus | '');
+            setPage(0);
+          }}
         >
           <option value="">All Statuses</option>
           <option value="PENDING">PENDING</option>
@@ -127,6 +136,10 @@ export function PlatformAdminPage() {
                 <p className="text-xs text-[var(--text-secondary)]">
                   {comm.address}, {comm.city}, {comm.state} · {comm.contactNumber}
                   {comm.contactEmail ? ` · ${comm.contactEmail}` : ''}
+                </p>
+                <p className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                  {comm.approxResidences ?? '—'} residences · {comm.numBlocks ?? '—'} blocks ·
+                  Requested {new Date(comm.createdAt).toLocaleDateString()}
                 </p>
                 {comm.description && (
                   <p className="text-xs text-[var(--text-muted)]">{comm.description}</p>
@@ -199,6 +212,12 @@ export function PlatformAdminPage() {
               </div>
             </Card>
           ))}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            onPageChange={setPage}
+          />
         </div>
       )}
 
