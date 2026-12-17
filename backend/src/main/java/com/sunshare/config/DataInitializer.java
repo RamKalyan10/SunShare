@@ -1,0 +1,118 @@
+package com.sunshare.config;
+
+import com.sunshare.models.*;
+import com.sunshare.enums.*;
+import com.sunshare.repository.*;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+/**
+ * Seeds baseline development data on application startup (when not running under the {@code test} profile).
+ * Creates the default grid {@link EmissionFactor}, Platform Admin account, and a sample
+ * active community ({@code Green Heights}) with a manager and sample member if absent.
+ */
+@Component
+@Profile("!test")
+@RequiredArgsConstructor
+@Slf4j
+public class DataInitializer implements CommandLineRunner {
+
+    private final UserRepository userRepository;
+    private final CommunityRepository communityRepository;
+    private final ResidenceRepository residenceRepository;
+    private final MeterRepository meterRepository;
+    private final EmissionFactorRepository emissionFactorRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        if (emissionFactorRepository.count() == 0) {
+            emissionFactorRepository.save(EmissionFactor.builder()
+                    .region("India National Grid")
+                    .factorKgPerKwh(new BigDecimal("0.7160"))
+                    .source("Central Electricity Authority (CEA) CO2 Baseline Database v19")
+                    .effectiveFrom(LocalDate.of(2024, 1, 1))
+                    .active(true)
+                    .build());
+        }
+
+        if (!userRepository.existsByCommunityIsNullAndUsernameIgnoreCase("admin")) {
+            userRepository.save(User.builder()
+                    .name("Platform Administrator")
+                    .username("admin")
+                    .email("admin@sunshare.local")
+                    .passwordHash(passwordEncoder.encode("Admin@123"))
+                    .role(Role.PLATFORM_ADMIN)
+                    .accountStatus(AccountStatus.ACTIVE)
+                    .mustChangePassword(false)
+                    .profileCompleted(true)
+                    .build());
+            log.info("Seeded default Platform Admin (username: admin)");
+        }
+
+        if (communityRepository.count() == 0) {
+            Community community = communityRepository.save(Community.builder()
+                    .name("Green Heights")
+                    .address("123 Solar Avenue")
+                    .city("Bengaluru")
+                    .state("Karnataka")
+                    .contactNumber("+91-9876543210")
+                    .contactEmail("manager@greenheights.local")
+                    .description("Residential solar community prototype")
+                    .approxResidences(50)
+                    .numBlocks(2)
+                    .status(CommunityStatus.ACTIVE)
+                    .build());
+
+            userRepository.save(User.builder()
+                    .community(community)
+                    .name("Green Heights Manager")
+                    .username("manager")
+                    .email("manager@greenheights.local")
+                    .passwordHash(passwordEncoder.encode("Manager@123"))
+                    .role(Role.COMMUNITY_MANAGER)
+                    .accountStatus(AccountStatus.ACTIVE)
+                    .mustChangePassword(false)
+                    .profileCompleted(true)
+                    .build());
+
+            Residence flat101 = residenceRepository.save(Residence.builder()
+                    .community(community)
+                    .blockNumber("A")
+                    .flatNumber("101")
+                    .status("ACTIVE")
+                    .build());
+            meterRepository.save(Meter.builder()
+                    .residence(flat101)
+                    .meterIdentifier("GRID-A-101")
+                    .meterType(MeterType.CONSUMPTION)
+                    .sourceType(SourceType.GRID_METER)
+                    .unit("kWh")
+                    .status("ACTIVE")
+                    .build());
+            userRepository.save(User.builder()
+                    .community(community)
+                    .residence(flat101)
+                    .name("Flat A-101")
+                    .username("A-101")
+                    .passwordHash(passwordEncoder.encode("Member@123"))
+                    .role(Role.MEMBER)
+                    .memberType(MemberType.CONSUMER)
+                    .accountStatus(AccountStatus.ACTIVE)
+                    .mustChangePassword(true)
+                    .profileCompleted(false)
+                    .build());
+
+            log.info("Seeded sample community 'Green Heights' (id={}), manager 'manager', and member 'A-101'", community.getId());
+        }
+    }
+}
