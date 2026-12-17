@@ -1,13 +1,13 @@
 package com.sunshare.config;
 
-import com.sunshare.models.*;
 import com.sunshare.enums.*;
+import com.sunshare.models.*;
 import com.sunshare.repository.*;
+import com.sunshare.service.FirebaseUserProvisioningService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +17,8 @@ import java.time.LocalDate;
 /**
  * Seeds baseline development data on application startup (when not running under the {@code test} profile).
  * Creates the default grid {@link EmissionFactor}, Platform Admin account, and a sample
- * active community ({@code Green Heights}) with a manager and sample member if absent.
+ * active community ({@code Green Heights}) with a manager and sample member if absent,
+ * provisioning Firebase Auth accounts when admin credentials are configured.
  */
 @Component
 @Profile("!test")
@@ -30,7 +31,7 @@ public class DataInitializer implements CommandLineRunner {
     private final ResidenceRepository residenceRepository;
     private final MeterRepository meterRepository;
     private final EmissionFactorRepository emissionFactorRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final FirebaseUserProvisioningService firebaseProvisioning;
 
     @Override
     @Transactional
@@ -46,17 +47,21 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         if (!userRepository.existsByCommunityIsNullAndUsernameIgnoreCase("admin")) {
+            String adminEmail = firebaseProvisioning.buildStaffLoginEmail("admin", null);
+            String adminUid = firebaseProvisioning.createOrGetFirebaseUser(adminEmail, "Admin@123", "Platform Administrator")
+                    .orElse(null);
             userRepository.save(User.builder()
+                    .firebaseUid(adminUid)
                     .name("Platform Administrator")
                     .username("admin")
-                    .email("admin@sunshare.local")
-                    .passwordHash(passwordEncoder.encode("Admin@123"))
+                    .loginEmail(adminEmail)
+                    .email(adminEmail)
                     .role(Role.PLATFORM_ADMIN)
                     .accountStatus(AccountStatus.ACTIVE)
                     .mustChangePassword(false)
                     .profileCompleted(true)
                     .build());
-            log.info("Seeded default Platform Admin (username: admin)");
+            log.info("Seeded default Platform Admin (loginEmail: {})", adminEmail);
         }
 
         if (communityRepository.count() == 0) {
@@ -73,12 +78,16 @@ public class DataInitializer implements CommandLineRunner {
                     .status(CommunityStatus.ACTIVE)
                     .build());
 
+            String mgrEmail = firebaseProvisioning.buildStaffLoginEmail("manager", community.getName());
+            String mgrUid = firebaseProvisioning.createOrGetFirebaseUser(mgrEmail, "Manager@123", "Green Heights Manager")
+                    .orElse(null);
             userRepository.save(User.builder()
                     .community(community)
+                    .firebaseUid(mgrUid)
                     .name("Green Heights Manager")
                     .username("manager")
-                    .email("manager@greenheights.local")
-                    .passwordHash(passwordEncoder.encode("Manager@123"))
+                    .loginEmail(mgrEmail)
+                    .email(mgrEmail)
                     .role(Role.COMMUNITY_MANAGER)
                     .accountStatus(AccountStatus.ACTIVE)
                     .mustChangePassword(false)
@@ -99,12 +108,18 @@ public class DataInitializer implements CommandLineRunner {
                     .unit("kWh")
                     .status("ACTIVE")
                     .build());
+
+            String memberEmail = firebaseProvisioning.buildHouseLoginEmail("A", "101", community.getName());
+            String memberUid = firebaseProvisioning.createOrGetFirebaseUser(memberEmail, "Member@123", "Flat A-101")
+                    .orElse(null);
             userRepository.save(User.builder()
                     .community(community)
                     .residence(flat101)
+                    .firebaseUid(memberUid)
                     .name("Flat A-101")
                     .username("A-101")
-                    .passwordHash(passwordEncoder.encode("Member@123"))
+                    .loginEmail(memberEmail)
+                    .email(memberEmail)
                     .role(Role.MEMBER)
                     .memberType(MemberType.CONSUMER)
                     .accountStatus(AccountStatus.ACTIVE)
@@ -112,7 +127,8 @@ public class DataInitializer implements CommandLineRunner {
                     .profileCompleted(false)
                     .build());
 
-            log.info("Seeded sample community 'Green Heights' (id={}), manager 'manager', and member 'A-101'", community.getId());
+            log.info("Seeded sample community 'Green Heights' (id={}), manager '{}', and member '{}'",
+                    community.getId(), mgrEmail, memberEmail);
         }
     }
 }

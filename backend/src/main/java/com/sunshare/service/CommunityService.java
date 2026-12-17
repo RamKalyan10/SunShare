@@ -17,7 +17,6 @@ import com.sunshare.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,7 +44,7 @@ public class CommunityService {
     private final MeterRepository meterRepository;
     private final InstallationRepository installationRepository;
     private final EnergyReadingRepository readingRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final FirebaseUserProvisioningService firebaseProvisioning;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
 
@@ -127,14 +126,19 @@ public class CommunityService {
         String rawPassword = (req.getTemporaryPassword() != null && !req.getTemporaryPassword().isBlank())
                 ? req.getTemporaryPassword()
                 : generateTempPassword();
+        String loginEmail = firebaseProvisioning.buildStaffLoginEmail(username, community.getName());
+        String firebaseUid = firebaseProvisioning.createOrGetFirebaseUser(loginEmail, rawPassword, req.getName().trim())
+                .orElse(null);
 
         User manager = User.builder()
                 .community(community)
+                .firebaseUid(firebaseUid)
                 .name(req.getName().trim())
                 .username(username)
-                .email(req.getEmail())
+                .loginEmail(loginEmail)
+                .personalEmail(req.getEmail())
+                .email(loginEmail)
                 .phone(req.getPhone())
-                .passwordHash(passwordEncoder.encode(rawPassword))
                 .role(Role.COMMUNITY_MANAGER)
                 .accountStatus(AccountStatus.ACTIVE)
                 .mustChangePassword(true)
@@ -227,14 +231,21 @@ public class CommunityService {
         }
 
         String tempPass = generateTempPassword();
+        String loginEmail = firebaseProvisioning.buildHouseLoginEmail(
+                residence.getBlockNumber(), residence.getFlatNumber(), community.getName());
+        String firebaseUid = firebaseProvisioning.createOrGetFirebaseUser(loginEmail, tempPass, req.getName().trim())
+                .orElse(null);
+
         User member = User.builder()
                 .community(community)
                 .residence(residence)
+                .firebaseUid(firebaseUid)
                 .name(req.getName().trim())
                 .username(username)
-                .email(req.getEmail())
+                .loginEmail(loginEmail)
+                .personalEmail(req.getEmail())
+                .email(loginEmail)
                 .phone(req.getPhone())
-                .passwordHash(passwordEncoder.encode(tempPass))
                 .role(Role.MEMBER)
                 .memberType(req.getMemberType())
                 .accountStatus(AccountStatus.ACTIVE)
@@ -265,11 +276,11 @@ public class CommunityService {
             throw new ForbiddenOperationException("Cannot manage member outside your community");
         }
         String tempPass = generateTempPassword();
-        member.setPasswordHash(passwordEncoder.encode(tempPass));
+        firebaseProvisioning.updateFirebasePassword(member.getFirebaseUid(), tempPass);
         member.setMustChangePassword(true);
         userRepository.save(member);
         notificationService.notifyUser(member, "Your password was reset by your Community Manager.", NotificationType.PASSWORD_RESET);
-        auditLogService.log(current.getId(), "MEMBER_PASSWORD_RESET", "User", member.getId(), "Reset password for " + member.getUsername());
+        auditLogService.log(current.getId(), "MEMBER_PASSWORD_RESET", "User", member.getId(), "Reset Firebase password for " + member.getUsername());
         return toMemberResponse(member, tempPass);
     }
 
@@ -282,6 +293,7 @@ public class CommunityService {
             throw new ForbiddenOperationException("Cannot manage member outside your community");
         }
         member.setAccountStatus(status);
+        firebaseProvisioning.setFirebaseDisabled(member.getFirebaseUid(), status != AccountStatus.ACTIVE);
         userRepository.save(member);
         auditLogService.log(current.getId(), "MEMBER_STATUS_" + status.name(), "User", member.getId(), "Updated status");
         return toMemberResponse(member, null);
@@ -332,9 +344,10 @@ public class CommunityService {
                 } else {
                     seenFlatKeys.add(generatedUsername);
                     validCount++;
+                    String loginEmail = firebaseProvisioning.buildHouseLoginEmail(block, flat, community.getName());
                     String tempPass = commit ? generateTempPassword() : null;
                     if (commit) {
-                        persistImportedResidenceAndMember(community, block, flat, MemberType.valueOf(typeStr), generatedUsername, tempPass);
+                        persistImportedResidenceAndMember(community, block, flat, MemberType.valueOf(typeStr), generatedUsername, loginEmail, tempPass);
                     }
                     results.add(CsvImportRowResult.builder()
                             .rowNumber(rowNum)
@@ -342,6 +355,7 @@ public class CommunityService {
                             .flatNumber(flat)
                             .memberType(typeStr)
                             .generatedUsername(generatedUsername)
+                            .loginEmail(loginEmail)
                             .temporaryPassword(tempPass)
                             .valid(true)
                             .build());
@@ -394,7 +408,7 @@ public class CommunityService {
     }
 
     private void persistImportedResidenceAndMember(Community community, String block, String flat,
-                                                   MemberType memberType, String username, String tempPass) {
+                                                   MemberType memberType, String username, String loginEmail, String tempPass) {
         Residence residence = residenceRepository
                 .findByCommunityIdAndBlockNumberIgnoreCaseAndFlatNumberIgnoreCase(community.getId(), block, flat)
                 .orElseGet(() -> residenceRepository.save(Residence.builder()
@@ -406,12 +420,18 @@ public class CommunityService {
 
         ensureDefaultConsumptionMeter(residence);
 
+        String displayName = "Flat " + username;
+        String firebaseUid = firebaseProvisioning.createOrGetFirebaseUser(loginEmail, tempPass, displayName)
+                .orElse(null);
+
         User member = User.builder()
                 .community(community)
                 .residence(residence)
-                .name("Flat " + username)
+                .firebaseUid(firebaseUid)
+                .name(displayName)
                 .username(username)
-                .passwordHash(passwordEncoder.encode(tempPass))
+                .loginEmail(loginEmail)
+                .email(loginEmail)
                 .role(Role.MEMBER)
                 .memberType(memberType)
                 .accountStatus(AccountStatus.ACTIVE)
@@ -479,9 +499,11 @@ public class CommunityService {
     private MemberResponse toMemberResponse(User u, String tempPass) {
         return MemberResponse.builder()
                 .id(u.getId())
+                .firebaseUid(u.getFirebaseUid())
                 .name(u.getName())
                 .username(u.getUsername())
-                .email(u.getEmail())
+                .loginEmail(u.getLoginEmail())
+                .personalEmail(u.getPersonalEmail())
                 .phone(u.getPhone())
                 .role(u.getRole())
                 .memberType(u.getMemberType())

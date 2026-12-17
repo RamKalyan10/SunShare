@@ -10,10 +10,7 @@ import java.time.LocalDateTime;
  * and review actions across the platform.
  */
 @Entity
-@Table(name = "audit_logs", indexes = {
-        @Index(name = "idx_audit_entity", columnList = "entity_type, entity_id"),
-        @Index(name = "idx_audit_actor", columnList = "actor_id")
-})
+@Table(name = "audit_logs")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class AuditLog {
 
@@ -24,19 +21,17 @@ public class AuditLog {
     @Column(name = "actor_id")
     private Long actorId;
 
-    @Column(nullable = false, length = 100)
     private String action;
 
-    @Column(name = "entity_type", nullable = false, length = 80)
+    @Column(name = "entity_type")
     private String entityType;
 
     @Column(name = "entity_id")
     private Long entityId;
 
-    @Column(columnDefinition = "TEXT")
     private String details;
 
-    @Column(nullable = false, updatable = false)
+    @Column(updatable = false)
     private LocalDateTime timestamp;
 
     @PrePersist

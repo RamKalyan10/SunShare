@@ -11,7 +11,7 @@ import java.time.LocalDate;
  * with documented source and effective date range for avoided-emissions estimates.
  */
 @Entity
-@Table(name = "emission_factors", indexes = @Index(name = "idx_emission_region_active", columnList = "region, is_active"))
+@Table(name = "emission_factors")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class EmissionFactor {
 
@@ -19,22 +19,20 @@ public class EmissionFactor {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 100)
     private String region;
 
-    @Column(name = "factor_kg_per_kwh", nullable = false, precision = 8, scale = 4)
+    @Column(name = "factor_kg_per_kwh")
     private BigDecimal factorKgPerKwh;
 
-    @Column(nullable = false, length = 255)
     private String source;
 
-    @Column(name = "effective_from", nullable = false)
+    @Column(name = "effective_from")
     private LocalDate effectiveFrom;
 
     @Column(name = "effective_to")
     private LocalDate effectiveTo;
 
-    @Column(name = "is_active", nullable = false)
+    @Column(name = "is_active")
     @Builder.Default
     private boolean active = true;
 }

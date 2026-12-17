@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 /**
- * REST controller ({@code /api/auth/**}) for login, password change/reset,
- * profile completion, and fetching the authenticated user's profile.
+ * REST controller ({@code /api/auth/**}) for fetching the authenticated user's profile,
+ * completing profile/personal email, and manager-assisted password resets.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -21,15 +21,10 @@ public class AuthController {
 
     private final AuthService authService;
 
-    @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
-    }
-
-    @PostMapping("/change-password")
-    public ResponseEntity<Map<String, String>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(request);
-        return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
+    @PostMapping("/mark-password-changed")
+    public ResponseEntity<Map<String, String>> markPasswordChanged() {
+        authService.markPasswordChanged();
+        return ResponseEntity.ok(Map.of("message", "Password change recorded"));
     }
 
     @PostMapping("/forgot-password")

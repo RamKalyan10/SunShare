@@ -15,11 +15,7 @@ import java.time.LocalDateTime;
  * Supports correction references and approval status; only {@code APPROVED} readings count in analytics.
  */
 @Entity
-@Table(name = "energy_readings", indexes = {
-        @Index(name = "idx_readings_community_status", columnList = "community_id, status"),
-        @Index(name = "idx_readings_meter_period", columnList = "meter_id, period_start, period_end"),
-        @Index(name = "idx_readings_type_status", columnList = "reading_type, status")
-})
+@Table(name = "energy_readings")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class EnergyReading {
 
@@ -28,15 +24,15 @@ public class EnergyReading {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "community_id", nullable = false)
+    @JoinColumn(name = "community_id")
     private Community community;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "residence_id", nullable = false)
+    @JoinColumn(name = "residence_id")
     private Residence residence;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "meter_id", nullable = false)
+    @JoinColumn(name = "meter_id")
     private Meter meter;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -44,30 +40,30 @@ public class EnergyReading {
     private Installation installation;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "submitted_by", nullable = false)
+    @JoinColumn(name = "submitted_by")
     private User submittedBy;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "reading_type", nullable = false, length = 20)
+    @Column(name = "reading_type")
     private ReadingType readingType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "reading_mode", nullable = false, length = 30)
+    @Column(name = "reading_mode")
     private ReadingMode readingMode;
 
-    @Column(name = "period_start", nullable = false)
+    @Column(name = "period_start")
     private LocalDate periodStart;
 
-    @Column(name = "period_end", nullable = false)
+    @Column(name = "period_end")
     private LocalDate periodEnd;
 
-    @Column(name = "quantity_kwh", nullable = false, precision = 12, scale = 3)
+    @Column(name = "quantity_kwh")
     private BigDecimal quantityKwh;
 
-    @Column(name = "calculated_kwh", precision = 12, scale = 3)
+    @Column(name = "calculated_kwh")
     private BigDecimal calculatedKwh;
 
-    @Column(name = "is_correction", nullable = false)
+    @Column(name = "is_correction")
     @Builder.Default
     private boolean correction = false;
 
@@ -76,14 +72,13 @@ public class EnergyReading {
     private EnergyReading parentReading;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private ReadingStatus status = ReadingStatus.SUBMITTED;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     @PrePersist

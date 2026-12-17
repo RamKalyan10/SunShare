@@ -17,6 +17,10 @@ uploads/
 .env
 application-local.properties
 application-prod.properties
+firebase-service-account*.json
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json
+google-services*.json
 
 # Logs & IDEs
 logs/

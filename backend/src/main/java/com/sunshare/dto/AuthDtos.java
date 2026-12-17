@@ -12,51 +12,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Request and response Data Transfer Objects for authentication, password management,
- * and member profile completion endpoints.
+ * Request and response Data Transfer Objects for Firebase-backed user profiles,
+ * manager-assisted password resets, and member profile completion endpoints.
  */
 public class AuthDtos {
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class LoginRequest {
-        private Long communityId;
-        @NotBlank(message = "Username is required")
-        private String username;
-        @NotBlank(message = "Password is required")
-        private String password;
-    }
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class LoginResponse {
-        private String token;
-        private String tokenType;
-        private Long userId;
-        private String username;
-        private String name;
-        private Role role;
-        private MemberType memberType;
-        private Long communityId;
-        private String communityName;
-        private Long residenceId;
-        private boolean mustChangePassword;
-        private boolean profileCompleted;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class ChangePasswordRequest {
-        @NotBlank(message = "Current password is required")
-        private String currentPassword;
-        @NotBlank(message = "New password is required")
-        @Size(min = 8, message = "New password must be at least 8 characters")
-        private String newPassword;
-    }
 
     @Data
     @NoArgsConstructor
@@ -83,8 +42,9 @@ public class AuthDtos {
     public static class CompleteProfileRequest {
         @NotBlank(message = "Name is required")
         private String name;
-        @Email(message = "Valid email is required")
-        private String email;
+        @NotBlank(message = "Personal email is required")
+        @Email(message = "Valid personal email is required")
+        private String personalEmail;
         @NotBlank(message = "Phone number is required")
         private String phone;
         private MemberType memberType;
@@ -96,9 +56,11 @@ public class AuthDtos {
     @AllArgsConstructor
     public static class UserProfileResponse {
         private Long id;
+        private String firebaseUid;
         private String name;
         private String username;
-        private String email;
+        private String loginEmail;
+        private String personalEmail;
         private String phone;
         private Role role;
         private MemberType memberType;
