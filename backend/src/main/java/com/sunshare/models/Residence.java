@@ -10,12 +10,7 @@ import java.time.LocalDateTime;
  * Uniquely identified by {@code (community_id, block_number, flat_number)}.
  */
 @Entity
-@Table(name = "residences",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_residence_community_block_flat",
-                columnNames = {"community_id", "block_number", "flat_number"}
-        ),
-        indexes = @Index(name = "idx_residences_community", columnList = "community_id"))
+@Table(name = "residences")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Residence {
 
@@ -24,26 +19,24 @@ public class Residence {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "community_id", nullable = false)
+    @JoinColumn(name = "community_id")
     private Community community;
 
-    @Column(name = "block_number", nullable = false, length = 30)
+    @Column(name = "block_number")
     private String blockNumber;
 
-    @Column(name = "flat_number", nullable = false, length = 30)
+    @Column(name = "flat_number")
     private String flatNumber;
 
-    @Column(length = 100)
     private String street;
 
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private String status = "ACTIVE";
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     @PrePersist

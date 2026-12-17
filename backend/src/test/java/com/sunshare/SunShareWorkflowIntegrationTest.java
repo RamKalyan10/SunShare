@@ -1,18 +1,21 @@
 package com.sunshare;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sunshare.models.*;
+import com.google.firebase.ErrorCode;
+import com.google.firebase.auth.AuthErrorCode;
+import com.google.firebase.auth.FirebaseAuthException;
 import com.sunshare.enums.*;
+import com.sunshare.models.*;
 import com.sunshare.repository.*;
+import com.sunshare.security.FirebaseTokenVerifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -22,12 +25,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.*;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * End-to-end MockMvc integration tests verifying authentication, installation approval
- * (Consumer-to-Prosumer upgrade), reading validation, cross-community isolation,
+ * End-to-end MockMvc integration tests verifying Firebase ID token authentication,
+ * installation approval (Consumer-to-Prosumer upgrade), reading validation, cross-community isolation,
  * anomaly flagging, approved-only dashboard totals, and CSV bulk member import.
  */
 @SpringBootTest
@@ -37,7 +41,8 @@ class SunShareWorkflowIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
-    @Autowired private PasswordEncoder passwordEncoder;
+
+    @MockBean private FirebaseTokenVerifier firebaseTokenVerifier;
 
     @Autowired private UserRepository userRepository;
     @Autowired private CommunityRepository communityRepository;
@@ -59,7 +64,7 @@ class SunShareWorkflowIntegrationTest {
     private User managerB;
 
     @BeforeEach
-    void setup() {
+    void setup() throws Exception {
         notificationRepository.deleteAll();
         readingReviewRepository.deleteAll();
         readingEvidenceRepository.deleteAll();
@@ -95,46 +100,41 @@ class SunShareWorkflowIntegrationTest {
                 .meterType(MeterType.CONSUMPTION).sourceType(SourceType.GRID_METER).build());
 
         managerA = userRepository.save(User.builder()
-                .community(communityA).name("Manager A").username("mgrA")
-                .passwordHash(passwordEncoder.encode("Pass@123")).role(Role.COMMUNITY_MANAGER).build());
+                .community(communityA).firebaseUid("uid-mgrA").name("Manager A").username("mgrA")
+                .loginEmail("mgra@solarparka.com").role(Role.COMMUNITY_MANAGER).build());
 
         memberA = userRepository.save(User.builder()
-                .community(communityA).residence(resA101).name("Resident A101").username("A-101")
-                .passwordHash(passwordEncoder.encode("Pass@123")).role(Role.MEMBER)
-                .memberType(MemberType.CONSUMER).build());
+                .community(communityA).residence(resA101).firebaseUid("uid-memberA").name("Resident A101")
+                .username("A-101").loginEmail("housea-101@solarparka.com")
+                .role(Role.MEMBER).memberType(MemberType.CONSUMER).build());
 
         managerB = userRepository.save(User.builder()
-                .community(communityB).name("Manager B").username("mgrB")
-                .passwordHash(passwordEncoder.encode("Pass@123")).role(Role.COMMUNITY_MANAGER).build());
-    }
+                .community(communityB).firebaseUid("uid-mgrB").name("Manager B").username("mgrB")
+                .loginEmail("mgrb@solarparkb.com").role(Role.COMMUNITY_MANAGER).build());
 
-    private String loginAndGetToken(Long communityId, String username, String password) throws Exception {
-        String body = objectMapper.writeValueAsString(
-                java.util.Map.of("communityId", communityId, "username", username, "password", password));
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isOk())
-                .andReturn();
-        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-        return json.get("token").asText();
+        when(firebaseTokenVerifier.verify("token-memberA"))
+                .thenReturn(new FirebaseTokenVerifier.VerifiedToken("uid-memberA", "housea-101@solarparka.com"));
+        when(firebaseTokenVerifier.verify("token-mgrA"))
+                .thenReturn(new FirebaseTokenVerifier.VerifiedToken("uid-mgrA", "mgra@solarparka.com"));
+        when(firebaseTokenVerifier.verify("token-mgrB"))
+                .thenReturn(new FirebaseTokenVerifier.VerifiedToken("uid-mgrB", "mgrb@solarparkb.com"));
+        when(firebaseTokenVerifier.verify("invalid-token"))
+                .thenThrow(new FirebaseAuthException(
+                        ErrorCode.UNAUTHENTICATED, "Invalid token", null, null, AuthErrorCode.INVALID_ID_TOKEN));
     }
 
     @Test
-    void testInvalidPasswordReturns401() throws Exception {
-        String body = objectMapper.writeValueAsString(
-                java.util.Map.of("communityId", communityA.getId(), "username", "A-101", "password", "WrongPass"));
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+    void testInvalidFirebaseTokenReturns401() throws Exception {
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer invalid-token"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void testEndToEndInstallationReadingApprovalAndApprovedOnlyTotals() throws Exception {
-        String memberToken = loginAndGetToken(communityA.getId(), "A-101", "Pass@123");
-        String managerToken = loginAndGetToken(communityA.getId(), "mgrA", "Pass@123");
-        String otherManagerToken = loginAndGetToken(communityB.getId(), "mgrB", "Pass@123");
+        String memberToken = "token-memberA";
+        String managerToken = "token-mgrA";
+        String otherManagerToken = "token-mgrB";
 
         // 1. Member registers solar installation
         String instJson = """
@@ -219,8 +219,8 @@ class SunShareWorkflowIntegrationTest {
     }
 
     @Test
-    void testCsvBulkImportPreviewAndCommit() throws Exception {
-        String managerToken = loginAndGetToken(communityA.getId(), "mgrA", "Pass@123");
+    void testCsvBulkImportPreviewAndCommitGeneratesHouseEmails() throws Exception {
+        String managerToken = "token-mgrA";
 
         String csvContent = "Block,Flat Number,Member Type\nB,201,CONSUMER\nB,202,PROSUMER\nB,201,CONSUMER\n";
         MockMultipartFile csvFile = new MockMultipartFile("file", "members.csv", "text/csv", csvContent.getBytes(StandardCharsets.UTF_8));
@@ -233,6 +233,8 @@ class SunShareWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.totalRows").value(3))
                 .andExpect(jsonPath("$.validRows").value(2))
                 .andExpect(jsonPath("$.invalidRows").value(1))
-                .andExpect(jsonPath("$.committed").value(true));
+                .andExpect(jsonPath("$.committed").value(true))
+                .andExpect(jsonPath("$.rows[0].loginEmail").value("houseb-201@solarparka.com"))
+                .andExpect(jsonPath("$.rows[1].loginEmail").value("houseb-202@solarparka.com"));
     }
 }

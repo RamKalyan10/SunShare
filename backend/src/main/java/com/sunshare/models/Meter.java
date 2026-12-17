@@ -12,12 +12,7 @@ import java.time.LocalDateTime;
  * Distinguishes grid {@code CONSUMPTION} meters from solar {@code PRODUCTION} meters.
  */
 @Entity
-@Table(name = "meters",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_meters_residence_identifier",
-                columnNames = {"residence_id", "meter_identifier"}
-        ),
-        indexes = @Index(name = "idx_meters_residence", columnList = "residence_id"))
+@Table(name = "meters")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Meter {
 
@@ -26,33 +21,31 @@ public class Meter {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "residence_id", nullable = false)
+    @JoinColumn(name = "residence_id")
     private Residence residence;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "installation_id")
     private Installation installation;
 
-    @Column(name = "meter_identifier", nullable = false, length = 80)
+    @Column(name = "meter_identifier")
     private String meterIdentifier;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "meter_type", nullable = false, length = 30)
+    @Column(name = "meter_type")
     private MeterType meterType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "source_type", nullable = false, length = 40)
+    @Column(name = "source_type")
     private SourceType sourceType;
 
-    @Column(nullable = false, length = 10)
     @Builder.Default
     private String unit = "kWh";
 
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private String status = "ACTIVE";
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist

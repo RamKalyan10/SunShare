@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * attached to an {@link EnergyReading}.
  */
 @Entity
-@Table(name = "reading_evidence", indexes = @Index(name = "idx_evidence_reading", columnList = "reading_id"))
+@Table(name = "reading_evidence")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class ReadingEvidence {
 
@@ -20,23 +20,23 @@ public class ReadingEvidence {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "reading_id", nullable = false)
+    @JoinColumn(name = "reading_id")
     private EnergyReading reading;
 
-    @Column(name = "file_url", nullable = false, length = 500)
+    @Column(name = "file_url")
     private String fileUrl;
 
-    @Column(name = "original_filename", nullable = false, length = 255)
+    @Column(name = "original_filename")
     private String originalFilename;
 
-    @Column(name = "file_type", nullable = false, length = 50)
+    @Column(name = "file_type")
     private String fileType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "evidence_type", nullable = false, length = 40)
+    @Column(name = "evidence_type")
     private EvidenceType evidenceType;
 
-    @Column(name = "uploaded_at", nullable = false, updatable = false)
+    @Column(name = "uploaded_at", updatable = false)
     private LocalDateTime uploadedAt;
 
     @PrePersist

@@ -14,10 +14,7 @@ import java.time.LocalDateTime;
  * Must reach {@code APPROVED} status before production readings can be submitted against it.
  */
 @Entity
-@Table(name = "installations", indexes = {
-        @Index(name = "idx_installations_community_status", columnList = "community_id, status"),
-        @Index(name = "idx_installations_residence", columnList = "residence_id")
-})
+@Table(name = "installations")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Installation {
 
@@ -26,54 +23,52 @@ public class Installation {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "community_id", nullable = false)
+    @JoinColumn(name = "community_id")
     private Community community;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "residence_id", nullable = false)
+    @JoinColumn(name = "residence_id")
     private Residence residence;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_id", nullable = false)
+    @JoinColumn(name = "owner_id")
     private User owner;
 
-    @Column(name = "installation_name", nullable = false, length = 150)
+    @Column(name = "installation_name")
     private String installationName;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "installation_type", nullable = false, length = 40)
+    @Column(name = "installation_type")
     private InstallationType installationType;
 
-    @Column(name = "capacity_kw", nullable = false, precision = 10, scale = 2)
+    @Column(name = "capacity_kw")
     private BigDecimal capacityKw;
 
-    @Column(length = 200)
     private String location;
 
     @Column(name = "commissioned_on")
     private LocalDate commissionedOn;
 
-    @Column(name = "inverter_brand", length = 100)
+    @Column(name = "inverter_brand")
     private String inverterBrand;
 
-    @Column(name = "inverter_model", length = 100)
+    @Column(name = "inverter_model")
     private String inverterModel;
 
-    @Column(name = "supporting_doc_url", length = 500)
+    @Column(name = "supporting_doc_url")
     private String supportingDocUrl;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private InstallationStatus status = InstallationStatus.SUBMITTED;
 
-    @Column(name = "review_remarks", columnDefinition = "TEXT")
+    @Column(name = "review_remarks")
     private String reviewRemarks;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     @PrePersist

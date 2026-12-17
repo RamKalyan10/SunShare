@@ -11,10 +11,7 @@ import java.time.LocalDateTime;
  * Serves as the top-level tenant boundary for residences, members, installations, and readings.
  */
 @Entity
-@Table(name = "communities", indexes = {
-        @Index(name = "idx_communities_status", columnList = "status"),
-        @Index(name = "idx_communities_city_state", columnList = "city, state")
-})
+@Table(name = "communities")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Community {
 
@@ -22,25 +19,17 @@ public class Community {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 150)
     private String name;
-
-    @Column(nullable = false, length = 255)
     private String address;
-
-    @Column(nullable = false, length = 100)
     private String city;
-
-    @Column(nullable = false, length = 100)
     private String state;
 
-    @Column(name = "contact_number", nullable = false, length = 30)
+    @Column(name = "contact_number")
     private String contactNumber;
 
-    @Column(name = "contact_email", length = 150)
+    @Column(name = "contact_email")
     private String contactEmail;
 
-    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "approx_residences")
@@ -50,14 +39,13 @@ public class Community {
     private Integer numBlocks;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private CommunityStatus status = CommunityStatus.PENDING;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     @PrePersist

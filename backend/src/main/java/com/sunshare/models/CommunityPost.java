@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * or sustainability initiative) subject to manager moderation.
  */
 @Entity
-@Table(name = "community_posts", indexes = @Index(name = "idx_posts_community_status", columnList = "community_id, status"))
+@Table(name = "community_posts")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class CommunityPost {
 
@@ -21,32 +21,27 @@ public class CommunityPost {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "community_id", nullable = false)
+    @JoinColumn(name = "community_id")
     private Community community;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "author_id", nullable = false)
+    @JoinColumn(name = "author_id")
     private User author;
 
-    @Column(nullable = false, length = 200)
     private String title;
-
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 40)
     private PostCategory category;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private PostStatus status = PostStatus.PENDING;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     @PrePersist

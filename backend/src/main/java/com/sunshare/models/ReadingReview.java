@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * and remarks on an {@link EnergyReading}.
  */
 @Entity
-@Table(name = "reading_reviews", indexes = @Index(name = "idx_reviews_reading", columnList = "reading_id"))
+@Table(name = "reading_reviews")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class ReadingReview {
 
@@ -20,21 +20,19 @@ public class ReadingReview {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "reading_id", nullable = false)
+    @JoinColumn(name = "reading_id")
     private EnergyReading reading;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "reviewer_id", nullable = false)
+    @JoinColumn(name = "reviewer_id")
     private User reviewer;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     private ReadingStatus decision;
 
-    @Column(columnDefinition = "TEXT")
     private String remarks;
 
-    @Column(name = "reviewed_at", nullable = false, updatable = false)
+    @Column(name = "reviewed_at", updatable = false)
     private LocalDateTime reviewedAt;
 
     @PrePersist

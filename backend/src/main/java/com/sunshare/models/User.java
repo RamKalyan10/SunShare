@@ -13,16 +13,7 @@ import java.time.LocalDateTime;
  * or shared Residence Member). Member type ({@code PROSUMER}/{@code CONSUMER}) is stored as an attribute.
  */
 @Entity
-@Table(name = "users",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_users_community_username",
-                columnNames = {"community_id", "username"}
-        ),
-        indexes = {
-                @Index(name = "idx_users_role", columnList = "role"),
-                @Index(name = "idx_users_community", columnList = "community_id"),
-                @Index(name = "idx_users_residence", columnList = "residence_id")
-        })
+@Table(name = "users")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class User {
 
@@ -38,46 +29,48 @@ public class User {
     @JoinColumn(name = "residence_id")
     private Residence residence;
 
-    @Column(nullable = false, length = 120)
+    @Column(name = "firebase_uid")
+    private String firebaseUid;
+
     private String name;
-
-    @Column(nullable = false, length = 80)
     private String username;
-
-    @Column(length = 150)
     private String email;
 
-    @Column(length = 30)
+    @Column(name = "login_email")
+    private String loginEmail;
+
+    @Column(name = "personal_email")
+    private String personalEmail;
+
     private String phone;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash")
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     private Role role;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "member_type", length = 20)
+    @Column(name = "member_type")
     private MemberType memberType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "account_status", nullable = false, length = 30)
+    @Column(name = "account_status")
     @Builder.Default
     private AccountStatus accountStatus = AccountStatus.ACTIVE;
 
-    @Column(name = "must_change_password", nullable = false)
+    @Column(name = "must_change_password")
     @Builder.Default
     private boolean mustChangePassword = false;
 
-    @Column(name = "profile_completed", nullable = false)
+    @Column(name = "profile_completed")
     @Builder.Default
     private boolean profileCompleted = false;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
     @PrePersist

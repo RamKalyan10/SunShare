@@ -13,10 +13,7 @@ import java.time.LocalDateTime;
  * for Community Manager inspection.
  */
 @Entity
-@Table(name = "anomalies", indexes = {
-        @Index(name = "idx_anomalies_community_status", columnList = "community_id, status"),
-        @Index(name = "idx_anomalies_reading", columnList = "reading_id")
-})
+@Table(name = "anomalies")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Anomaly {
 
@@ -25,30 +22,27 @@ public class Anomaly {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "reading_id", nullable = false)
+    @JoinColumn(name = "reading_id")
     private EnergyReading reading;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "community_id", nullable = false)
+    @JoinColumn(name = "community_id")
     private Community community;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "anomaly_type", nullable = false, length = 50)
+    @Column(name = "anomaly_type")
     private AnomalyType anomalyType;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private AnomalySeverity severity;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     @Builder.Default
     private AnomalyStatus status = AnomalyStatus.OPEN;
 
-    @Column(name = "detected_at", nullable = false, updatable = false)
+    @Column(name = "detected_at", updatable = false)
     private LocalDateTime detectedAt;
 
     @Column(name = "resolved_at")

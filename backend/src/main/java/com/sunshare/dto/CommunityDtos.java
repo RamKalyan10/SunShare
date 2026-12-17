@@ -145,9 +145,11 @@ public class CommunityDtos {
     @AllArgsConstructor
     public static class MemberResponse {
         private Long id;
+        private String firebaseUid;
         private String name;
         private String username;
-        private String email;
+        private String loginEmail;
+        private String personalEmail;
         private String phone;
         private Role role;
         private MemberType memberType;
@@ -169,6 +171,7 @@ public class CommunityDtos {
         private String flatNumber;
         private String memberType;
         private String generatedUsername;
+        private String loginEmail;
         private String temporaryPassword;
         private boolean valid;
         private String errorMessage;
