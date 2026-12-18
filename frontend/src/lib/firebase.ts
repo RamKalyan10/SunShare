@@ -2,7 +2,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || 'AIzaSyAxuUt__EMpJw_rvm3jGjca1zdUDW-NDsY',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || 'sunshare-1b003.firebaseapp.com',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim() || 'sunshare-1b003',
   appId: import.meta.env.VITE_FIREBASE_APP_ID?.trim() || '1:488373312866:web:2ab18453f4c1d50d5b203b',

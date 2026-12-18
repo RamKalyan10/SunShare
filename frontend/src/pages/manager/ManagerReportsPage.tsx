@@ -15,9 +15,9 @@ import {
   CardHeader,
   CardTitle,
   ErrorBanner,
-  inputClass,
   SkeletonRows,
 } from '../../components/ui';
+import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { KpiInfographicCard } from '../../components/infographics/KpiInfographicCard';
 import { SustainabilityImpactCard } from '../../components/infographics/SustainabilityImpactCard';
 import { RoundedTrackBarChart } from '../../components/infographics/RoundedTrackBarChart';
@@ -84,20 +84,16 @@ export function ManagerReportsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="Report start date"
-            className={`${inputClass} w-36 h-9 text-xs`}
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-          <input
-            type="date"
-            aria-label="Report end date"
-            className={`${inputClass} w-36 h-9 text-xs`}
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <DateRangeFilter
+            from={from}
+            to={to}
+            onFromChange={setFrom}
+            onToChange={setTo}
+            onClear={() => {
+              setFrom('');
+              setTo('');
+            }}
           />
           <Button variant="secondary" size="sm" onClick={() => handleExport('csv')}>
             <Download className="w-3.5 h-3.5" />

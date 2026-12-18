@@ -239,8 +239,7 @@ public class EnergyReadingService {
     @Transactional(readOnly = true)
     public Page<ReadingResponse> getMyReadings(Pageable pageable) {
         UserPrincipal current = SecurityUtils.getCurrentUser();
-        return readingRepository.findByResidenceIdOrderByPeriodStartDesc(current.getResidenceId(), pageable)
-                .map(this::toResponse);
+        return toResponsePage(readingRepository.findByResidenceIdOrderByPeriodStartDesc(current.getResidenceId(), pageable));
     }
 
     @Transactional(readOnly = true)
@@ -249,7 +248,7 @@ public class EnergyReadingService {
         Page<EnergyReading> page = status != null
                 ? readingRepository.findByCommunityIdAndStatus(communityId, status, pageable)
                 : readingRepository.findByCommunityId(communityId, pageable);
-        return page.map(this::toResponse);
+        return toResponsePage(page);
     }
 
     @Transactional(readOnly = true)
@@ -331,6 +330,33 @@ public class EnergyReadingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
+    private Page<ReadingResponse> toResponsePage(Page<EnergyReading> page) {
+        List<Long> ids = page.getContent().stream().map(EnergyReading::getId).toList();
+        if (ids.isEmpty()) {
+            return page.map(this::toResponse);
+        }
+        java.util.Map<Long, List<ReadingEvidenceResponse>> evMap = evidenceRepository.findByReadingIdIn(ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        e -> e.getReading().getId(),
+                        java.util.stream.Collectors.mapping(e -> ReadingEvidenceResponse.builder()
+                                .id(e.getId())
+                                .fileUrl(e.getFileUrl())
+                                .originalFilename(e.getOriginalFilename())
+                                .fileType(e.getFileType())
+                                .evidenceType(e.getEvidenceType())
+                                .uploadedAt(e.getUploadedAt())
+                                .build(), java.util.stream.Collectors.toList())));
+        java.util.Map<Long, List<AnomalyResponse>> anomMap = anomalyRepository.findByReadingIdIn(ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        a -> a.getReading().getId(),
+                        java.util.stream.Collectors.mapping(anomalyDetectionService::toResponse, java.util.stream.Collectors.toList())));
+        return page.map(r -> toResponseWithLists(
+                r,
+                evMap.getOrDefault(r.getId(), List.of()),
+                anomMap.getOrDefault(r.getId(), List.of())
+        ));
+    }
+
     private ReadingResponse toResponse(EnergyReading r) {
         List<ReadingEvidenceResponse> evidences = evidenceRepository.findByReadingId(r.getId()).stream()
                 .map(e -> ReadingEvidenceResponse.builder()
@@ -347,6 +373,13 @@ public class EnergyReadingService {
                 .map(anomalyDetectionService::toResponse)
                 .toList();
 
+        return toResponseWithLists(r, evidences, anomalies);
+    }
+
+    private ReadingResponse toResponseWithLists(
+            EnergyReading r,
+            List<ReadingEvidenceResponse> evidences,
+            List<AnomalyResponse> anomalies) {
         return ReadingResponse.builder()
                 .id(r.getId())
                 .communityId(r.getCommunity().getId())

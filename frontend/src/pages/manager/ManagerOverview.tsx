@@ -9,16 +9,8 @@ import type {
   MonthlyTrendPoint,
   ReadingResponse,
 } from '../../types/api';
-import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  ErrorBanner,
-  inputClass,
-  SkeletonRows,
-} from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, CardTitle, ErrorBanner, SkeletonRows } from '../../components/ui';
+import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { KpiInfographicCard } from '../../components/infographics/KpiInfographicCard';
 import { MinimalTrendChart } from '../../components/infographics/MinimalTrendChart';
 import { SegmentedDonutChart } from '../../components/infographics/SegmentedDonutChart';
@@ -43,18 +35,18 @@ export function ManagerOverview() {
     setLoading(true);
     setError(null);
     try {
-      const [c, m, i, r, rep] = await Promise.all([
+      const [c, m, i, rRes, repRes] = await Promise.all([
         api.getCommunityInsights(from || undefined, to || undefined),
         api.getMonthlyTrends(from || undefined, to || undefined),
         api.getInstallationInsights(),
-        api.getReadings(undefined, 0, 100),
-        api.getEmissionReport(from || undefined, to || undefined),
+        api.getReadings(undefined, 0, 30).catch(() => null),
+        api.getEmissionReport(from || undefined, to || undefined).catch(() => null),
       ]);
       setInsight(c);
       setMonthly(m);
       setInstallations(i);
-      setReadings(r.content);
-      setReport(rep);
+      setReadings(rRes?.content ?? []);
+      setReport(repRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load coordinator overview');
     } finally {
@@ -103,33 +95,17 @@ export function ManagerOverview() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="From date"
-            className={`${inputClass} w-36 h-9 text-xs`}
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <DateRangeFilter
+            from={from}
+            to={to}
+            onFromChange={setFrom}
+            onToChange={setTo}
+            onClear={() => {
+              setFrom('');
+              setTo('');
+            }}
           />
-          <input
-            type="date"
-            aria-label="To date"
-            className={`${inputClass} w-36 h-9 text-xs`}
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-          {(from || to) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFrom('');
-                setTo('');
-              }}
-            >
-              Clear
-            </Button>
-          )}
           <Link to="/app/readings">
             <Button variant="lime" size="sm">
               Review Queue ({insight.pendingReadingApprovalsCount})
