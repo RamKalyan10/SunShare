@@ -57,46 +57,46 @@ export function HowItWorksTimeline() {
         </h2>
       </motion.div>
 
-      <div className="relative mt-14">
-        {/* Horizontal Connecting Line (Desktop) */}
-        <div
-          aria-hidden="true"
-          className="hidden lg:block absolute top-6 left-6 right-6 h-[2px] bg-[#0754C8]/25"
-        />
+      <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 relative">
+        {STEPS.map((item, idx) => {
+          const Icon = item.icon;
+          const isLast = idx === STEPS.length - 1;
+          return (
+            <motion.div
+              key={item.step}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-50px' }}
+              transition={{ duration: 0.4, delay: idx * 0.08 }}
+              className="relative flex flex-col gap-4"
+            >
+              {/* Node + Connector Row (line connects between nodes only and stops at step 05) */}
+              <div className="relative flex items-center">
+                <span className="relative z-10 w-12 h-12 rounded-2xl bg-white border-2 border-[#0754C8] text-[#0754C8] flex items-center justify-center shadow-xs shrink-0">
+                  <Icon className="w-5 h-5" />
+                  <span
+                    className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#C9F75D] border-2 border-white"
+                    aria-hidden="true"
+                  />
+                </span>
+                {!isLast && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden lg:block flex-1 h-[2px] bg-[#0754C8]/25 ml-3 -mr-5"
+                  />
+                )}
+              </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 relative">
-          {STEPS.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <motion.div
-                key={item.step}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-50px' }}
-                transition={{ duration: 0.4, delay: idx * 0.08 }}
-                className="relative flex flex-col gap-4"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="relative z-10 w-12 h-12 rounded-2xl bg-white border-2 border-[#0754C8] text-[#0754C8] flex items-center justify-center shadow-xs">
-                    <Icon className="w-5 h-5" />
-                    <span
-                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#C9F75D] border-2 border-white"
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span className="font-mono-num text-xs font-bold text-[#0754C8]">
-                    {item.step}
-                  </span>
-                </div>
-
-                <div>
-                  <h3 className="text-base font-bold text-[#101828]">{item.title}</h3>
-                  <p className="mt-2 text-sm text-[#64748B] leading-relaxed">{item.desc}</p>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+              <div className="space-y-1.5">
+                <span className="inline-block font-mono-num text-xs font-bold text-[#0754C8]">
+                  STEP {item.step}
+                </span>
+                <h3 className="text-base font-bold text-[#101828] leading-snug">{item.title}</h3>
+                <p className="text-sm text-[#64748B] leading-relaxed">{item.desc}</p>
+              </div>
+            </motion.div>
+          );
+        })}
       </div>
     </section>
   );

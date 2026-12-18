@@ -65,8 +65,8 @@ export function EnergyIntelligenceSection({
               </span>
             </div>
 
-            <div className="flex items-baseline gap-2">
-              <span className="text-5xl sm:text-6xl font-extrabold text-[#16A34A] tracking-tight">
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-[#16A34A] tracking-tight">
                 {stats ? <AnimatedNumber value={gen} decimals={1} /> : '—'}
               </span>
               <span className="text-base font-semibold text-[#64748B]">kWh</span>
@@ -100,14 +100,14 @@ export function EnergyIntelligenceSection({
           {/* Grid Consumption & Mix Tile */}
           <motion.div
             {...reveal}
-            className="rounded-[24px] bg-white border border-[#E2E8F0] p-7 sm:p-8 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center"
+            className="rounded-[24px] bg-white border border-[#E2E8F0] p-7 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center"
           >
-            <div className="sm:col-span-6 space-y-3">
+            <div className="md:col-span-5 space-y-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#0754C8]">
                 Grid Consumption
               </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl sm:text-5xl font-extrabold text-[#0754C8] tracking-tight">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="text-4xl sm:text-[2.6rem] font-extrabold text-[#0754C8] tracking-tight">
                   {stats ? <AnimatedNumber value={cons} decimals={1} /> : '—'}
                 </span>
                 <span className="text-sm font-semibold text-[#64748B]">kWh</span>
@@ -121,7 +121,7 @@ export function EnergyIntelligenceSection({
               </p>
             </div>
 
-            <div className="sm:col-span-6">
+            <div className="md:col-span-7">
               {hasEnergyData ? (
                 <SegmentedDonutChart
                   centerLabel="Verified Mix"

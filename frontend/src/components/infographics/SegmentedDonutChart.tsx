@@ -31,19 +31,20 @@ export function SegmentedDonutChart({
     );
   }
 
-  const size = 196;
+  const size = 188;
   const cx = size / 2;
   const cy = size / 2;
-  const radius = 72;
-  const strokeWidth = 22;
+  const radius = 68;
+  const strokeWidth = 20;
   const circumference = 2 * Math.PI * radius;
-  const gapPx = nonZero.length > 1 ? 14 : 0;
+  // Account for strokeLinecap="round" adding strokeWidth/2 to each end (strokeWidth total) + visual gap
+  const gapPx = nonZero.length > 1 ? strokeWidth + 10 : 0;
 
   let cumulativeOffset = 0;
 
   return (
-    <div className="flex flex-col items-center gap-5">
-      <div className="relative" style={{ width: size, height: size }}>
+    <div className="flex flex-col items-center gap-4 w-full">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
           <circle
             cx={cx}
@@ -56,7 +57,7 @@ export function SegmentedDonutChart({
           {nonZero.map((seg, idx) => {
             const rawLen = (seg.value / total) * circumference;
             const segLen = Math.max(4, rawLen - gapPx);
-            const dashOffset = -cumulativeOffset;
+            const dashOffset = -(cumulativeOffset + gapPx / 2);
             cumulativeOffset += rawLen;
             const isActive = activeIdx === idx;
 
@@ -84,10 +85,10 @@ export function SegmentedDonutChart({
         </svg>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-          <span className="text-[11px] font-medium text-[#64748B]">
+          <span className="text-[11px] font-medium text-[#64748B] truncate max-w-full">
             {activeIdx !== null ? nonZero[activeIdx].label : centerLabel}
           </span>
-          <span className="mt-0.5 text-xl font-extrabold text-[#101828]">
+          <span className="mt-0.5 text-lg font-extrabold text-[#101828]">
             <AnimatedNumber
               value={activeIdx !== null ? nonZero[activeIdx].value : total}
               decimals={1}
@@ -97,7 +98,8 @@ export function SegmentedDonutChart({
         </div>
       </div>
 
-      <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+      {/* Stacked full-width legend rows prevent text truncation or number overflow in narrow grid columns */}
+      <div className="w-full space-y-2">
         {segments.map((seg) => {
           const pct = total > 0 ? Math.round((seg.value / total) * 1000) / 10 : 0;
           const nonZeroIdx = nonZero.findIndex((n) => n.label === seg.label);
@@ -109,27 +111,25 @@ export function SegmentedDonutChart({
               onMouseLeave={() => setActiveIdx(null)}
               onFocus={() => nonZeroIdx >= 0 && setActiveIdx(nonZeroIdx)}
               onBlur={() => setActiveIdx(null)}
-              className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+              className={`w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                 activeIdx !== null && activeIdx === nonZeroIdx
-                  ? 'border-[#0754C8] bg-[#EAF3FF]/50'
+                  ? 'border-[#0754C8] bg-[#EAF3FF]/60'
                   : 'border-[#E2E8F0] bg-[#F8FAFC]'
               }`}
             >
-              <div className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2 min-w-0">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: seg.color }}
                 />
-                <span className="text-[11px] font-medium text-[#64748B] truncate">
-                  {seg.label}
-                </span>
-              </div>
-              <div className="mt-1 flex items-baseline justify-between gap-1 font-mono-num">
-                <span className="text-xs font-bold text-[#101828]">{pct}%</span>
-                <span className="text-[11px] text-[#64748B]">
+                <span className="text-xs font-medium text-[#101828] truncate">{seg.label}</span>
+              </span>
+              <span className="font-mono-num text-xs whitespace-nowrap shrink-0 flex items-baseline gap-2">
+                <span className="font-bold text-[#101828]">{pct}%</span>
+                <span className="text-[#64748B]">
                   {seg.value.toLocaleString()} {unit}
                 </span>
-              </div>
+              </span>
             </button>
           );
         })}

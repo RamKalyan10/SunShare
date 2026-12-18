@@ -80,20 +80,20 @@ export function KpiInfographicCard({
         </span>
       </div>
 
-      <div className="flex items-end justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-[1.75rem] font-extrabold text-[#101828] tracking-tight">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-2xl sm:text-[1.65rem] font-extrabold text-[#101828] tracking-tight">
               <AnimatedNumber value={value} decimals={decimals} />
             </span>
             {unit && <span className="text-xs font-semibold text-[#64748B]">{unit}</span>}
           </div>
-          {hint && <p className="mt-1 text-xs text-[#64748B] truncate">{hint}</p>}
+          {hint && <p className="mt-1 text-xs text-[#64748B]">{hint}</p>}
         </div>
 
         <div className="flex flex-col items-end gap-1 shrink-0">
           {sparkPath && (
-            <svg width="96" height="28" viewBox="0 0 96 28" fill="none" aria-hidden="true">
+            <svg width="80" height="26" viewBox="0 0 96 28" fill="none" aria-hidden="true">
               <path
                 d={sparkPath}
                 stroke={strokeColor}

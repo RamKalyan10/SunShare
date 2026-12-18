@@ -57,9 +57,17 @@ export function RoundedTrackBarChart({
               aria-label={`${item.label}: ${item.value.toLocaleString()} ${unit}`}
               className="group relative flex flex-col items-center h-full justify-end gap-2.5 focus:outline-none cursor-pointer"
             >
-              {/* Floating Tooltip Pill */}
+              {/* Floating Tooltip Pill clamped within card edges */}
               {isActive && (
-                <div className="absolute -top-8 z-10 px-2.5 py-1 rounded-lg bg-[#082C65] text-white text-[11px] font-mono-num font-semibold whitespace-nowrap shadow-md">
+                <div
+                  className={`absolute -top-8 z-10 px-2.5 py-1 rounded-lg bg-[#082C65] text-white text-[11px] font-mono-num font-semibold whitespace-nowrap shadow-md ${
+                    idx === 0
+                      ? 'left-0'
+                      : idx === data.length - 1
+                        ? 'right-0'
+                        : 'left-1/2 -translate-x-1/2'
+                  }`}
+                >
                   {item.value.toLocaleString()} {unit}
                   {isPeak ? ' · Peak' : ''}
                 </div>
