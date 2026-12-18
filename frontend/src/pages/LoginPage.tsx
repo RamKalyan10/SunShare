@@ -138,7 +138,7 @@ export function LoginPage() {
       {/* Left Photorealistic Split Panel */}
       <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between p-10 bg-[#082C65] text-white overflow-hidden">
         <img
-          src="/images/auth-solar-landscape.jpg"
+          src="/images/auth-solar-landscape.webp"
           alt="Sunlit solar canopy beneath a clear blue sky"
           className="absolute inset-0 w-full h-full object-cover"
         />
