@@ -1133,3 +1133,151 @@ def predict_usage(payload: UsageForecastRequest):
         reference_temp_c=reference_temp_c,
         weather_source=weather_source,
     )
+
+
+class HistoryPoint(BaseModel):
+    month: str
+    generationKwh: float = 0.0
+    consumptionKwh: float = 0.0
+
+
+class BackendPredictRequest(BaseModel):
+    scope: str = "COMMUNITY"
+    history: List[HistoryPoint] = Field(default_factory=list)
+    horizonMonths: int = Field(default=6, ge=1, le=24)
+    location: Optional[str] = None
+    capacityKw: Optional[float] = None
+    residenceCount: Optional[int] = None
+
+
+class BackendForecastPoint(BaseModel):
+    month: str
+    predictedGenerationKwh: float
+    predictedConsumptionKwh: float
+    estimatedNetBalanceKwh: float
+
+
+class BackendForecastResponse(BaseModel):
+    scope: str
+    method: str
+    disclaimer: str
+    forecasts: List[BackendForecastPoint]
+
+
+@app.post("/predict", response_model=BackendForecastResponse)
+def predict_for_backend(payload: BackendPredictRequest):
+    """
+    Time-series + weather + ML forecast endpoint consumed by Spring Boot PredictionClientService.
+    Combines trained generation_model.pkl / consumption_model.pkl, Open-Meteo locality climate
+    (temperature, sunshine hours, high-temperature hours), and historical APPROVED reading trends.
+    """
+    from datetime import date
+
+    history = sorted(payload.history, key=lambda h: h.month)
+    if history:
+        last_y, last_m = map(int, history[-1].month.split("-")[:2])
+    else:
+        today = date.today()
+        last_y, last_m = today.year, today.month
+
+    res_count = max(1, int(payload.residenceCount or 1))
+    total_cap_kw = float(payload.capacityKw) if payload.capacityKw is not None else 0.0
+    loc = payload.location.strip() if payload.location and payload.location.strip() else "Hyderabad, Telangana"
+
+    # Build time-series seasonal baselines & recent momentum from history
+    gen_by_month = {}
+    cons_by_month = {}
+    for h in history:
+        try:
+            m_num = int(h.month.split("-")[1])
+            gen_by_month.setdefault(m_num, []).append(float(h.generationKwh or 0.0))
+            cons_by_month.setdefault(m_num, []).append(float(h.consumptionKwh or 0.0))
+        except Exception:
+            continue
+
+    recent = history[-6:] if len(history) >= 6 else history
+    recent_gen_avg = sum(h.generationKwh for h in recent) / len(recent) if recent else 0.0
+    recent_cons_avg = sum(h.consumptionKwh for h in recent) / len(recent) if recent else 0.0
+
+    # Linear momentum over last 6 months (capped +/-15% to avoid runaway extrapolation)
+    gen_slope = 0.0
+    cons_slope = 0.0
+    if len(recent) >= 3:
+        half = len(recent) // 2
+        g_early = sum(h.generationKwh for h in recent[:half]) / half
+        g_late = sum(h.generationKwh for h in recent[half:]) / (len(recent) - half)
+        c_early = sum(h.consumptionKwh for h in recent[:half]) / half
+        c_late = sum(h.consumptionKwh for h in recent[half:]) / (len(recent) - half)
+        if g_early > 0:
+            gen_slope = max(-0.025, min(0.025, (g_late - g_early) / g_early / max(1, half)))
+        if c_early > 0:
+            cons_slope = max(-0.025, min(0.025, (c_late - c_early) / c_early / max(1, half)))
+
+    forecasts: List[BackendForecastPoint] = []
+    for step in range(1, payload.horizonMonths + 1):
+        total_m = last_y * 12 + (last_m - 1) + step
+        fy = total_m // 12
+        fm = (total_m % 12) + 1
+        days_in_m = calendar.monthrange(fy, fm)[1]
+        month_str = f"{fy:04d}-{fm:02d}"
+
+        climate = get_climate_reference(loc, fm)
+        ref_temp_c = float(climate.get("reference_temp_c", get_seasonal_temp(fm)))
+        baseline_temp_c = get_seasonal_temp(fm)
+
+        # Weather & high-temp-hours factors:
+        # - PV cell thermal derating (-0.4%/°C above 25°C STC, cell rise ~22°C under sun)
+        # - High-temperature hours drive AC/cooling consumption (+2.2% per °C above 26°C)
+        cell_temp_c = ref_temp_c + 22.0
+        pv_thermal_factor = max(0.76, 1.0 - 0.004 * max(0.0, cell_temp_c - 25.0))
+        temp_delta = ref_temp_c - baseline_temp_c
+        high_temp_load_factor = min(1.38, max(0.82, 1.0 + 0.022 * (ref_temp_c - 27.0) + 0.015 * temp_delta))
+
+        # ML model prediction (per-residence / scaled by total capacity & residences)
+        ml_gen = 0.0
+        ml_cons = recent_cons_avg * high_temp_load_factor
+        if generation_model is not None and consumption_model is not None:
+            per_res_cap = (total_cap_kw / res_count) if total_cap_kw > 0 else 0.0
+            df_row = pd.DataFrame(
+                [{"capacity_kw": per_res_cap if per_res_cap > 0 else 5.0, "month": fm, "days_in_period": days_in_m}],
+                columns=FORECAST_FEATURES,
+            )
+            if total_cap_kw > 0:
+                raw_per_res_gen = max(0.0, float(generation_model.predict(df_row)[0]))
+                # Scale by number of residences having solar (~total_cap_kw / 5kW eq)
+                ml_gen = raw_per_res_gen * (total_cap_kw / max(0.5, per_res_cap if per_res_cap > 0 else 5.0)) * pv_thermal_factor
+            raw_per_res_cons = max(0.0, float(consumption_model.predict(df_row)[0]))
+            ml_cons = raw_per_res_cons * res_count * high_temp_load_factor
+
+        # Time-series seasonal component from history for same calendar month
+        hist_gen_m = sum(gen_by_month[fm]) / len(gen_by_month[fm]) if fm in gen_by_month else recent_gen_avg
+        hist_cons_m = sum(cons_by_month[fm]) / len(cons_by_month[fm]) if fm in cons_by_month else recent_cons_avg
+
+        if history:
+            ts_gen = hist_gen_m * (1.0 + gen_slope * step) * (pv_thermal_factor / 0.88)
+            ts_cons = hist_cons_m * (1.0 + cons_slope * step)
+            # Blend 65% locality time-series/weather + 35% ML model (or pure ML if history is sparse)
+            w_ts = 0.65 if len(history) >= 6 else 0.40
+            pred_gen = 0.0 if (total_cap_kw <= 0 and recent_gen_avg <= 0) else max(0.0, w_ts * ts_gen + (1.0 - w_ts) * ml_gen)
+            pred_cons = max(0.0, w_ts * ts_cons + (1.0 - w_ts) * ml_cons)
+        else:
+            pred_gen = max(0.0, ml_gen)
+            pred_cons = max(0.0, ml_cons)
+
+        pred_gen = round(pred_gen, 2)
+        pred_cons = round(pred_cons, 2)
+        forecasts.append(
+            BackendForecastPoint(
+                month=month_str,
+                predictedGenerationKwh=pred_gen,
+                predictedConsumptionKwh=pred_cons,
+                estimatedNetBalanceKwh=round(pred_gen - pred_cons, 2),
+            )
+        )
+
+    return BackendForecastResponse(
+        scope=payload.scope,
+        method=f"ML-Service Ensemble (RandomForest + Open-Meteo Weather & Time-Series · {loc})",
+        disclaimer="Forecast combines trained ML models, locality temperature/seasonal curves, and historical approved readings.",
+        forecasts=forecasts,
+    )
