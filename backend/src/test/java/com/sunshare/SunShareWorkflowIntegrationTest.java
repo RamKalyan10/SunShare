@@ -105,7 +105,7 @@ class SunShareWorkflowIntegrationTest {
 
         memberA = userRepository.save(User.builder()
                 .community(communityA).residence(resA101).firebaseUid("uid-memberA").name("Resident A101")
-                .username("A-101").loginEmail("housea-101@solarparka.com")
+                .username("A-101").loginEmail("ha101@solarparka.com")
                 .role(Role.MEMBER).memberType(MemberType.CONSUMER).build());
 
         managerB = userRepository.save(User.builder()
@@ -113,7 +113,7 @@ class SunShareWorkflowIntegrationTest {
                 .loginEmail("mgrb@solarparkb.com").role(Role.COMMUNITY_MANAGER).build());
 
         when(firebaseTokenVerifier.verify("token-memberA"))
-                .thenReturn(new FirebaseTokenVerifier.VerifiedToken("uid-memberA", "housea-101@solarparka.com"));
+                .thenReturn(new FirebaseTokenVerifier.VerifiedToken("uid-memberA", "ha101@solarparka.com"));
         when(firebaseTokenVerifier.verify("token-mgrA"))
                 .thenReturn(new FirebaseTokenVerifier.VerifiedToken("uid-mgrA", "mgra@solarparka.com"));
         when(firebaseTokenVerifier.verify("token-mgrB"))
@@ -234,7 +234,7 @@ class SunShareWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.validRows").value(2))
                 .andExpect(jsonPath("$.invalidRows").value(1))
                 .andExpect(jsonPath("$.committed").value(true))
-                .andExpect(jsonPath("$.rows[0].loginEmail").value("houseb-201@solarparka.com"))
-                .andExpect(jsonPath("$.rows[1].loginEmail").value("houseb-202@solarparka.com"));
+                .andExpect(jsonPath("$.rows[0].loginEmail").value("hb201@solarparka.com"))
+                .andExpect(jsonPath("$.rows[1].loginEmail").value("hb202@solarparka.com"));
     }
 }

@@ -1,0 +1,4 @@
+# Temporary Documentation Exports & Backups
+*.tmp
+*.bak
+~$*

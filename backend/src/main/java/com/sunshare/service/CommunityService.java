@@ -230,7 +230,12 @@ public class CommunityService {
             throw new ConflictException("Member username already exists in this community: " + username);
         }
 
-        String tempPass = generateTempPassword();
+        String tempPass = (req.getTemporaryPassword() != null && !req.getTemporaryPassword().isBlank())
+                ? req.getTemporaryPassword().trim()
+                : generateTempPassword();
+        if (tempPass.length() < 6) {
+            throw new BadRequestException("Default password must be at least 6 characters");
+        }
         String loginEmail = firebaseProvisioning.buildHouseLoginEmail(
                 residence.getBlockNumber(), residence.getFlatNumber(), community.getName());
         String firebaseUid = firebaseProvisioning.createOrGetFirebaseUser(loginEmail, tempPass, req.getName().trim())
@@ -326,9 +331,16 @@ public class CommunityService {
                 String block = row.length > 0 ? row[0].trim().toUpperCase() : "";
                 String flat = row.length > 1 ? row[1].trim().toUpperCase() : "";
                 String typeStr = row.length > 2 ? row[2].trim().toUpperCase() : "";
+                String col3 = row.length > 3 ? row[3].trim() : "";
+                String col4 = row.length > 4 ? row[4].trim() : "";
+                String customEmail = col3.contains("@") ? col3.toLowerCase() : null;
+                String customPassword = !col4.isEmpty() ? col4 : (!col3.isEmpty() && !col3.contains("@") ? col3 : null);
 
                 String generatedUsername = block + "-" + flat;
                 String error = validateCsvRow(communityId, block, flat, typeStr, generatedUsername, seenFlatKeys);
+                if (error == null && customPassword != null && customPassword.length() < 6) {
+                    error = "Password in CSV must be at least 6 characters";
+                }
 
                 if (error != null) {
                     invalidCount++;
@@ -344,8 +356,12 @@ public class CommunityService {
                 } else {
                     seenFlatKeys.add(generatedUsername);
                     validCount++;
-                    String loginEmail = firebaseProvisioning.buildHouseLoginEmail(block, flat, community.getName());
-                    String tempPass = commit ? generateTempPassword() : null;
+                    String loginEmail = customEmail != null
+                            ? customEmail
+                            : firebaseProvisioning.buildHouseLoginEmail(block, flat, community.getName());
+                    String tempPass = customPassword != null
+                            ? customPassword
+                            : (commit ? generateTempPassword() : null);
                     if (commit) {
                         persistImportedResidenceAndMember(community, block, flat, MemberType.valueOf(typeStr), generatedUsername, loginEmail, tempPass);
                     }
@@ -377,6 +393,94 @@ public class CommunityService {
                 .validRows(validCount)
                 .invalidRows(invalidCount)
                 .committed(commit)
+                .rows(results)
+                .build();
+    }
+
+    @Transactional
+    public CsvImportPreviewResponse bulkGenerateMembers(BulkGenerateMembersRequest req) {
+        UserPrincipal current = SecurityUtils.getCurrentUser();
+        Long communityId = current.getCommunityId();
+        Community community = findCommunity(communityId);
+
+        List<String> blocks = new ArrayList<>();
+        if (req.getBlocksOrStreets() != null && !req.getBlocksOrStreets().isEmpty()) {
+            for (String b : req.getBlocksOrStreets()) {
+                if (b != null && !b.trim().isEmpty()) {
+                    blocks.add(b.trim().toUpperCase());
+                }
+            }
+        } else if (req.getNumberOfBlocks() != null && req.getNumberOfBlocks() > 0) {
+            for (int i = 0; i < req.getNumberOfBlocks(); i++) {
+                blocks.add(i < 26 ? String.valueOf((char) ('A' + i)) : "B" + (i + 1));
+            }
+        }
+
+        if (blocks.isEmpty()) {
+            throw new BadRequestException("Provide at least one block/street name or numberOfBlocks >= 1");
+        }
+
+        String customDefaultPass = (req.getDefaultPassword() != null && !req.getDefaultPassword().isBlank())
+                ? req.getDefaultPassword().trim()
+                : null;
+        if (customDefaultPass != null && customDefaultPass.length() < 6) {
+            throw new BadRequestException("Default password must be at least 6 characters");
+        }
+
+        int startFlat = req.getStartingFlatNumber() != null ? req.getStartingFlatNumber() : 101;
+        int flatsPerBlock = req.getFlatsPerBlock();
+        List<CsvImportRowResult> results = new ArrayList<>();
+        int rowNum = 0;
+        int createdCount = 0;
+        int skippedCount = 0;
+
+        for (String block : blocks) {
+            for (int f = 0; f < flatsPerBlock; f++) {
+                rowNum++;
+                String flat = String.valueOf(startFlat + f);
+                String username = block + "-" + flat;
+                String loginEmail = firebaseProvisioning.buildHouseLoginEmail(block, flat, community.getName());
+
+                if (userRepository.existsByCommunityIdAndUsernameIgnoreCase(communityId, username)) {
+                    skippedCount++;
+                    results.add(CsvImportRowResult.builder()
+                            .rowNumber(rowNum)
+                            .blockNumber(block)
+                            .flatNumber(flat)
+                            .memberType(req.getDefaultMemberType().name())
+                            .generatedUsername(username)
+                            .loginEmail(loginEmail)
+                            .valid(false)
+                            .errorMessage("Account already exists for " + username)
+                            .build());
+                } else {
+                    String tempPass = customDefaultPass != null ? customDefaultPass : generateTempPassword();
+                    persistImportedResidenceAndMember(community, block, flat, req.getDefaultMemberType(), username, loginEmail, tempPass);
+                    createdCount++;
+                    results.add(CsvImportRowResult.builder()
+                            .rowNumber(rowNum)
+                            .blockNumber(block)
+                            .flatNumber(flat)
+                            .memberType(req.getDefaultMemberType().name())
+                            .generatedUsername(username)
+                            .loginEmail(loginEmail)
+                            .temporaryPassword(tempPass)
+                            .valid(true)
+                            .build());
+                }
+            }
+        }
+
+        if (createdCount > 0) {
+            auditLogService.log(current.getId(), "BULK_GENERATE_MEMBERS", "Community", communityId,
+                    "Generated " + createdCount + " members across " + blocks.size() + " blocks/streets");
+        }
+
+        return CsvImportPreviewResponse.builder()
+                .totalRows(results.size())
+                .validRows(createdCount)
+                .invalidRows(skippedCount)
+                .committed(true)
                 .rows(results)
                 .build();
     }

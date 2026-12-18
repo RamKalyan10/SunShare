@@ -143,4 +143,26 @@ public class InsightDtos {
         private BigDecimal estimatedAvoidedEmissionsKgCo2;
         private String methodologyDisclosure;
     }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ForecastPoint {
+        private String month;
+        private BigDecimal predictedGenerationKwh;
+        private BigDecimal predictedConsumptionKwh;
+        private BigDecimal estimatedNetBalanceKwh;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ForecastResponse {
+        private String scope;
+        private String method;
+        private String disclaimer;
+        private List<ForecastPoint> forecasts;
+    }
 }

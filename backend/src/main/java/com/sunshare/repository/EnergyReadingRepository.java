@@ -96,9 +96,19 @@ public interface EnergyReadingRepository extends JpaRepository<EnergyReading, Lo
                                                          @Param("fromDate") LocalDate fromDate,
                                                          @Param("toDate") LocalDate toDate);
 
+    @Query("""
+            SELECT r FROM EnergyReading r
+            WHERE r.residence.id = :residenceId
+              AND r.status = com.sunshare.enums.ReadingStatus.APPROVED
+            ORDER BY r.periodStart ASC
+            """)
+    List<EnergyReading> findApprovedByResidence(@Param("residenceId") Long residenceId);
+
     List<EnergyReading> findByInstallationIdAndStatus(Long installationId, ReadingStatus status);
 
     long countByCommunityIdAndStatus(Long communityId, ReadingStatus status);
 
     long countByResidenceIdAndStatus(Long residenceId, ReadingStatus status);
+
+    List<EnergyReading> findByStatusOrderByPeriodStartAsc(ReadingStatus status);
 }

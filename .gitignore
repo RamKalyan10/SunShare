@@ -1,0 +1,40 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.sublime-workspace
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+firebase-service-account*.json
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json
+
+# Logs
+*.log
+
+# Build & Dependency Artifacts
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+uploads/
+
+# Local Spring / DB Overrides
+**/application-local.properties

@@ -1,6 +1,7 @@
 package com.sunshare.service;
 
 import com.sunshare.dto.AuthDtos.*;
+import com.sunshare.enums.MemberType;
 import com.sunshare.enums.NotificationType;
 import com.sunshare.enums.Role;
 import com.sunshare.exception.BadRequestException;
@@ -91,7 +92,10 @@ public class AuthService {
         user.setPersonalEmail(request.getPersonalEmail().trim());
         user.setPhone(request.getPhone().trim());
         if (request.getMemberType() != null && user.getRole() == Role.MEMBER) {
-            user.setMemberType(request.getMemberType());
+            // A CONSUMER remains CONSUMER until they register an installation and the Community Admin approves it.
+            if (request.getMemberType() != MemberType.PROSUMER || user.getMemberType() == MemberType.PROSUMER) {
+                user.setMemberType(request.getMemberType());
+            }
         }
         user.setProfileCompleted(true);
         userRepository.save(user);

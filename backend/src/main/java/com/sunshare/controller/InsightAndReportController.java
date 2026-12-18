@@ -54,6 +54,24 @@ public class InsightAndReportController {
         return ResponseEntity.ok(insightService.getMonthlyTrends(from, to));
     }
 
+    @GetMapping("/insights/forecast/personal")
+    @PreAuthorize("hasRole('MEMBER')")
+    public ResponseEntity<ForecastResponse> getPersonalForecast(@RequestParam(defaultValue = "3") int months) {
+        return ResponseEntity.ok(insightService.getPersonalForecast(months));
+    }
+
+    @GetMapping("/insights/forecast/community")
+    @PreAuthorize("hasAnyRole('COMMUNITY_MANAGER', 'MEMBER')")
+    public ResponseEntity<ForecastResponse> getCommunityForecast(@RequestParam(defaultValue = "3") int months) {
+        return ResponseEntity.ok(insightService.getCommunityForecast(months));
+    }
+
+    @GetMapping("/insights/forecast/platform")
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    public ResponseEntity<ForecastResponse> getPlatformForecast(@RequestParam(defaultValue = "6") int months) {
+        return ResponseEntity.ok(insightService.getPlatformForecast(months));
+    }
+
     @GetMapping("/insights/installations")
     @PreAuthorize("hasAnyRole('COMMUNITY_MANAGER', 'MEMBER')")
     public ResponseEntity<List<InstallationSummaryPoint>> getInstallationComparisons() {

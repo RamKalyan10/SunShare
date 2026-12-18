@@ -59,6 +59,12 @@ public class CommunityController {
         return ResponseEntity.ok(communityService.importMembersCsv(file, commit));
     }
 
+    @PostMapping("/members/bulk-generate")
+    public ResponseEntity<CsvImportPreviewResponse> bulkGenerateMembers(
+            @Valid @RequestBody BulkGenerateMembersRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(communityService.bulkGenerateMembers(request));
+    }
+
     @GetMapping("/members")
     public ResponseEntity<Page<MemberResponse>> listMembers(Pageable pageable) {
         return ResponseEntity.ok(communityService.listMembers(pageable));
