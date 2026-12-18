@@ -4,6 +4,7 @@ import { ArrowRight, BatteryCharging, Bell, CheckCircle2, Info, Sun, Zap } from 
 import { api } from '../../lib/api';
 import type {
   CommunityInsightResponse,
+  InstallationSummaryPoint,
   MonthlyTrendPoint,
   NotificationResponse,
   PersonalInsightResponse,
@@ -17,17 +18,24 @@ import {
   CardTitle,
   ErrorBanner,
   SkeletonRows,
-  StatTile,
   StatusBadge,
 } from '../../components/ui';
-import { GenerationVsConsumptionChart } from '../../components/charts/EnergyCharts';
+import { KpiInfographicCard } from '../../components/infographics/KpiInfographicCard';
+import { RoundedTrackBarChart } from '../../components/infographics/RoundedTrackBarChart';
+import { SegmentedDonutChart } from '../../components/infographics/SegmentedDonutChart';
+import { ConcentricUtilizationRings } from '../../components/infographics/ConcentricUtilizationRings';
+import { SolarActivityHeatmap } from '../../components/infographics/SolarActivityHeatmap';
+import { SegmentedPerformanceBar } from '../../components/infographics/SegmentedPerformanceBar';
+import { SustainabilityImpactCard } from '../../components/infographics/SustainabilityImpactCard';
 
 export function MemberOverview() {
   const [personal, setPersonal] = useState<PersonalInsightResponse | null>(null);
   const [community, setCommunity] = useState<CommunityInsightResponse | null>(null);
   const [monthly, setMonthly] = useState<MonthlyTrendPoint[]>([]);
-  const [recentReadings, setRecentReadings] = useState<ReadingResponse[]>([]);
+  const [installations, setInstallations] = useState<InstallationSummaryPoint[]>([]);
+  const [myReadings, setMyReadings] = useState<ReadingResponse[]>([]);
   const [alerts, setAlerts] = useState<NotificationResponse[]>([]);
+  const [barMode, setBarMode] = useState<'MONTHLY' | 'INSTALLATIONS'>('MONTHLY');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,17 +43,19 @@ export function MemberOverview() {
     setLoading(true);
     setError(null);
     try {
-      const [p, c, m, r, n] = await Promise.all([
+      const [p, c, m, inst, r, n] = await Promise.all([
         api.getPersonalInsights(),
         api.getCommunityInsights(),
         api.getMonthlyTrends(),
-        api.getMyReadings(0, 5),
+        api.getInstallationInsights(),
+        api.getMyReadings(0, 50),
         api.getNotifications(0, 4),
       ]);
       setPersonal(p);
       setCommunity(c);
       setMonthly(m);
-      setRecentReadings(r.content);
+      setInstallations(inst);
+      setMyReadings(r.content);
       setAlerts(n.content);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard');
@@ -62,13 +72,56 @@ export function MemberOverview() {
   if (error) return <ErrorBanner message={error} onRetry={load} />;
   if (!personal || !community) return null;
 
+  const genSeries = monthly.map((m) => Number(m.generationKwh));
+  const consSeries = monthly.map((m) => Number(m.consumptionKwh));
+
+  // Energy distribution (personal if residence has generation/consumption, otherwise community)
+  const usePersonalDist =
+    personal.totalApprovedGenerationKwh > 0 || personal.totalApprovedConsumptionKwh > 0;
+  const distGen = usePersonalDist
+    ? personal.totalApprovedGenerationKwh
+    : community.totalApprovedGenerationKwh;
+  const distCons = usePersonalDist
+    ? personal.totalApprovedConsumptionKwh
+    : community.totalApprovedConsumptionKwh;
+  const distSelf = Math.min(distGen, distCons);
+  const distSurplus = Math.max(0, distGen - distSelf);
+  const distGrid = Math.max(0, distCons - distSelf);
+
+  const totalSubmissions =
+    personal.approvedReadingsCount +
+    personal.pendingReadingsCount +
+    personal.rejectedReadingsCount;
+  const approvalPct =
+    totalSubmissions > 0 ? Math.round((personal.approvedReadingsCount / totalSubmissions) * 100) : 0;
+  const communitySelfPct =
+    community.totalApprovedGenerationKwh > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (community.estimatedSelfConsumptionKwh / community.totalApprovedGenerationKwh) * 100
+          )
+        )
+      : 0;
+
+  const barData =
+    barMode === 'MONTHLY'
+      ? monthly.slice(-7).map((m) => ({
+          label: m.month.slice(2),
+          value: Number(m.generationKwh),
+        }))
+      : installations.slice(0, 7).map((i) => ({
+          label: `${i.blockNumber}-${i.flatNumber}`,
+          value: Number(i.approvedGenerationKwh),
+        }));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#101828]">Energy Dashboard</h1>
           <p className="text-sm text-[#64748B]">
-            Your approved meter records alongside {community.communityName} community metrics.
+            Your approved residence metrics alongside {community.communityName} community insights.
           </p>
         </div>
         <Link to="/app/readings">
@@ -79,116 +132,225 @@ export function MemberOverview() {
         </Link>
       </div>
 
+      {/* Top Row: KPI Micro-Infographics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatTile
+        <KpiInfographicCard
           label="My Approved Generation"
-          value={personal.totalApprovedGenerationKwh.toLocaleString()}
+          value={personal.totalApprovedGenerationKwh}
+          decimals={1}
           unit="kWh"
+          hint={`${personal.myInstallationsCount} installation(s)`}
           accent="green"
-          hint={`${personal.myInstallationsCount} registered installation(s)`}
-          icon={<Sun className="w-4 h-4 text-[#16A34A]" />}
+          series={genSeries}
+          icon={<Sun className="w-4 h-4" />}
+          delay={0}
         />
-        <StatTile
+        <KpiInfographicCard
           label="My Approved Consumption"
-          value={personal.totalApprovedConsumptionKwh.toLocaleString()}
+          value={personal.totalApprovedConsumptionKwh}
+          decimals={1}
           unit="kWh"
-          accent="blue"
           hint="Verified grid imports"
-          icon={<Zap className="w-4 h-4 text-[#0754C8]" />}
+          accent="blue"
+          series={consSeries}
+          icon={<Zap className="w-4 h-4" />}
+          delay={0.05}
         />
-        <StatTile
+        <KpiInfographicCard
           label="Est. Net Energy Balance"
-          value={
-            personal.estimatedNetEnergyBalanceKwh >= 0
-              ? `+${personal.estimatedNetEnergyBalanceKwh.toLocaleString()}`
-              : personal.estimatedNetEnergyBalanceKwh.toLocaleString()
-          }
+          value={personal.estimatedNetEnergyBalanceKwh}
+          decimals={1}
           unit="kWh"
-          accent="green"
           hint={`${personal.approvedReadingsCount} approved · ${personal.pendingReadingsCount} pending`}
-          icon={<BatteryCharging className="w-4 h-4 text-[#16A34A]" />}
+          accent="green"
+          icon={<BatteryCharging className="w-4 h-4" />}
+          delay={0.1}
         />
-        <StatTile
+        <KpiInfographicCard
           label="Community Completeness"
-          value={`${community.readingCompletenessPercent.toFixed(1)}%`}
-          accent="navy"
+          value={community.readingCompletenessPercent}
+          decimals={1}
+          unit="%"
           hint={`${community.registeredInstallationsCount} approved community arrays`}
-          icon={<CheckCircle2 className="w-4 h-4 text-[#082C65]" />}
+          accent="navy"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+          delay={0.15}
         />
       </div>
 
       {personal.balanceDisclaimer && (
-        <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-[#38BDF8]/35 bg-[#EAF3FF]/60 text-xs text-[#082C65]">
+        <div className="flex items-start gap-2.5 p-3.5 rounded-2xl border border-[#38BDF8]/35 bg-[#EAF3FF]/60 text-xs text-[#082C65]">
           <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#0754C8]" />
           <span>{personal.balanceDisclaimer}</span>
         </div>
       )}
 
+      {/* Middle Row: Asymmetric 7 + 5 Bento Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-8">
+        <Card className="lg:col-span-7">
           <CardHeader>
-            <CardTitle>Monthly Generation (Green) vs Consumption (Blue)</CardTitle>
-            <Link to="/app/insights" className="text-xs font-semibold text-[#0754C8] hover:underline">
-              Full Analytics →
-            </Link>
+            <div>
+              <CardTitle>Energy Generation Overview</CardTitle>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Approved solar output with peak period highlight
+              </p>
+            </div>
+            <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+              <button
+                type="button"
+                onClick={() => setBarMode('MONTHLY')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                  barMode === 'MONTHLY' ? 'bg-white text-[#101828] shadow-xs' : 'text-[#64748B]'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBarMode('INSTALLATIONS')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                  barMode === 'INSTALLATIONS'
+                    ? 'bg-white text-[#101828] shadow-xs'
+                    : 'text-[#64748B]'
+                }`}
+              >
+                Arrays
+              </button>
+            </div>
           </CardHeader>
           <CardBody>
-            <GenerationVsConsumptionChart data={monthly} />
+            <RoundedTrackBarChart data={barData} />
           </CardBody>
         </Card>
 
-        <Card className="lg:col-span-4">
+        <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle>Data-Quality &amp; Activity</CardTitle>
-            <Bell className="w-4 h-4 text-[#64748B]" />
+            <div>
+              <CardTitle>
+                {usePersonalDist ? 'My Energy Distribution' : 'Community Energy Distribution'}
+              </CardTitle>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Approved generation vs consumption mix
+              </p>
+            </div>
           </CardHeader>
-          <CardBody className="space-y-2.5">
-            {alerts.length === 0 ? (
-              <p className="text-xs text-[#64748B]">No recent notifications.</p>
-            ) : (
-              alerts.map((n) => (
-                <div
-                  key={n.id}
-                  className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs space-y-1"
-                >
-                  <span className="font-mono-num text-[10px] font-semibold text-[#0754C8]">
-                    {n.notificationType}
-                  </span>
-                  <p className="text-[#101828] leading-snug">{n.message}</p>
-                </div>
-              ))
-            )}
+          <CardBody>
+            <SegmentedDonutChart
+              centerLabel="Combined"
+              segments={[
+                { label: 'Self-Consumed', value: distSelf, color: '#16A34A' },
+                { label: 'Available Surplus', value: distSurplus, color: '#C9F75D' },
+                { label: 'Grid Consumed', value: distGrid, color: '#0754C8' },
+              ]}
+            />
           </CardBody>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Submissions</CardTitle>
-          <Link to="/app/readings" className="text-xs font-semibold text-[#0754C8] hover:underline">
-            View all →
-          </Link>
-        </CardHeader>
-        <CardBody className="space-y-2.5">
-          {recentReadings.length === 0 ? (
-            <p className="text-xs text-[#64748B]">No readings submitted yet.</p>
-          ) : (
-            recentReadings.map((r) => (
+      {/* Lower Row: Concentric Utilization Rings + Solar Activity Heatmap */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Utilization &amp; Verification Rings</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ConcentricUtilizationRings
+              primaryPercent={community.readingCompletenessPercent}
+              primaryLabel="Completeness"
+              rings={[
+                {
+                  label: 'Community Completeness',
+                  percent: community.readingCompletenessPercent,
+                  valueLabel: `${community.totalResidencesCount} flats`,
+                  color: '#16A34A',
+                },
+                {
+                  label: 'My Reading Approval',
+                  percent: approvalPct,
+                  valueLabel: `${personal.approvedReadingsCount}/${totalSubmissions}`,
+                  color: '#0754C8',
+                },
+                {
+                  label: 'Community Self-Use',
+                  percent: communitySelfPct,
+                  valueLabel: `${community.estimatedSelfConsumptionKwh.toLocaleString()} kWh`,
+                  color: '#082C65',
+                },
+              ]}
+            />
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-7 flex flex-col justify-between">
+          <CardHeader>
+            <div>
+              <CardTitle>Meter Reading Activity Heatmap</CardTitle>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Daily prorated kWh intensity across your submitted reading periods
+              </p>
+            </div>
+          </CardHeader>
+          <CardBody className="space-y-6">
+            <SolarActivityHeatmap readings={myReadings} />
+
+            <div className="pt-4 border-t border-[#E2E8F0]">
+              <SegmentedPerformanceBar
+                title="My Submission Verification Breakdown"
+                headlineValue={totalSubmissions}
+                headlineUnit="total readings"
+                segments={[
+                  { label: 'Approved', count: personal.approvedReadingsCount, color: '#16A34A' },
+                  { label: 'Pending', count: personal.pendingReadingsCount, color: '#0754C8' },
+                  { label: 'Rejected', count: personal.rejectedReadingsCount, color: '#082C65' },
+                ]}
+              />
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Bottom Row: Sustainability Summary + Recent Submissions & Notifications */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle>Community Renewable Impact</CardTitle>
+            <Link to="/app/insights" className="text-xs font-semibold text-[#0754C8] hover:underline">
+              Full Insights →
+            </Link>
+          </CardHeader>
+          <CardBody>
+            <SustainabilityImpactCard
+              generationKwh={community.totalApprovedGenerationKwh}
+              sharedOrSelfConsumedKwh={community.estimatedSelfConsumptionKwh}
+              avoidedCo2Kg={null}
+              completenessPercent={community.readingCompletenessPercent}
+              disclaimer="Avoided CO₂ calculations are published in the Cooperative Coordinator emission report when an active grid factor is configured."
+            />
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Recent Submissions &amp; Alerts</CardTitle>
+            <Bell className="w-4 h-4 text-[#64748B]" />
+          </CardHeader>
+          <CardBody className="space-y-3">
+            {myReadings.slice(0, 3).map((r) => (
               <div
                 key={r.id}
-                className="p-3.5 rounded-xl border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3"
+                className="p-3 rounded-xl border border-[#E2E8F0] flex items-center justify-between gap-3"
               >
-                <div>
-                  <p className="text-sm font-semibold text-[#101828]">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#101828] truncate">
                     {r.readingType} · {r.meterIdentifier}
                   </p>
-                  <p className="text-xs font-mono-num text-[#64748B]">
+                  <p className="text-[11px] font-mono-num text-[#64748B]">
                     {r.periodStart} → {r.periodEnd}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`font-mono-num text-sm font-bold ${
+                    className={`font-mono-num text-xs font-bold ${
                       r.readingType === 'PRODUCTION' ? 'text-[#16A34A]' : 'text-[#0754C8]'
                     }`}
                   >
@@ -197,10 +359,21 @@ export function MemberOverview() {
                   <StatusBadge status={r.status} />
                 </div>
               </div>
-            ))
-          )}
-        </CardBody>
-      </Card>
+            ))}
+            {alerts.slice(0, 2).map((n) => (
+              <div
+                key={n.id}
+                className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs space-y-0.5"
+              >
+                <span className="font-mono-num text-[10px] font-semibold text-[#0754C8]">
+                  {n.notificationType}
+                </span>
+                <p className="text-[#101828] leading-snug">{n.message}</p>
+              </div>
+            ))}
+          </CardBody>
+        </Card>
+      </div>
     </div>
   );
 }

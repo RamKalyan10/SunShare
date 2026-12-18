@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, CheckCircle2, Sun, Users, Zap } from 'lucide-react';
+import { Activity, CheckCircle2, Sun, Zap } from 'lucide-react';
 import { api } from '../../lib/api';
 import type {
   CommunityInsightResponse,
@@ -15,13 +15,14 @@ import {
   ErrorBanner,
   inputClass,
   SkeletonRows,
-  StatTile,
 } from '../../components/ui';
-import {
-  CommunityMixDonutChart,
-  GenerationVsConsumptionChart,
-  InstallationComparisonBarChart,
-} from '../../components/charts/EnergyCharts';
+import { KpiInfographicCard } from '../../components/infographics/KpiInfographicCard';
+import { MinimalTrendChart } from '../../components/infographics/MinimalTrendChart';
+import { SegmentedDonutChart } from '../../components/infographics/SegmentedDonutChart';
+import { RoundedTrackBarChart } from '../../components/infographics/RoundedTrackBarChart';
+import { ConcentricUtilizationRings } from '../../components/infographics/ConcentricUtilizationRings';
+import { TopInstallationsCard } from '../../components/infographics/TopInstallationsCard';
+import { SegmentedPerformanceBar } from '../../components/infographics/SegmentedPerformanceBar';
 
 export function CommunityInsightsPage() {
   const [from, setFrom] = useState('');
@@ -59,6 +60,20 @@ export function CommunityInsightsPage() {
   if (error) return <ErrorBanner message={error} onRetry={load} />;
   if (!insight) return null;
 
+  const genSeries = monthly.map((m) => Number(m.generationKwh));
+  const consSeries = monthly.map((m) => Number(m.consumptionKwh));
+
+  const selfConsumed = insight.estimatedSelfConsumptionKwh;
+  const surplus = Math.max(0, insight.totalApprovedGenerationKwh - selfConsumed);
+  const gridImport = Math.max(0, insight.totalApprovedConsumptionKwh - selfConsumed);
+
+  const selfUsePct =
+    insight.totalApprovedGenerationKwh > 0
+      ? Math.min(100, (selfConsumed / insight.totalApprovedGenerationKwh) * 100)
+      : 0;
+  const totalMembers = insight.activeProsumersCount + insight.consumersCount;
+  const prosumerPct = totalMembers > 0 ? (insight.activeProsumersCount / totalMembers) * 100 : 0;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -67,7 +82,7 @@ export function CommunityInsightsPage() {
             {insight.communityName} · Community Insights
           </h1>
           <p className="text-sm text-[#64748B]">
-            Analytics computed exclusively from Coordinator-approved generation and consumption
+            Interactive renewable energy analytics computed exclusively from Coordinator-approved
             readings.
           </p>
         </div>
@@ -102,47 +117,56 @@ export function CommunityInsightsPage() {
         </div>
       </div>
 
+      {/* KPI Micro-Infographics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatTile
+        <KpiInfographicCard
           label="Approved Generation"
-          value={insight.totalApprovedGenerationKwh.toLocaleString()}
+          value={insight.totalApprovedGenerationKwh}
+          decimals={1}
           unit="kWh"
+          hint={`${insight.registeredInstallationsCount} approved arrays`}
           accent="green"
-          hint={`${insight.registeredInstallationsCount} approved installations`}
-          icon={<Sun className="w-4 h-4 text-[#16A34A]" />}
+          series={genSeries}
+          icon={<Sun className="w-4 h-4" />}
         />
-        <StatTile
+        <KpiInfographicCard
           label="Approved Consumption"
-          value={insight.totalApprovedConsumptionKwh.toLocaleString()}
+          value={insight.totalApprovedConsumptionKwh}
+          decimals={1}
           unit="kWh"
-          accent="blue"
           hint={`${insight.totalResidencesCount} participating residences`}
-          icon={<Zap className="w-4 h-4 text-[#0754C8]" />}
+          accent="blue"
+          series={consSeries}
+          icon={<Zap className="w-4 h-4" />}
         />
-        <StatTile
+        <KpiInfographicCard
           label="Est. Self-Consumption"
-          value={insight.estimatedSelfConsumptionKwh.toLocaleString()}
+          value={insight.estimatedSelfConsumptionKwh}
+          decimals={1}
           unit="kWh"
-          accent="green"
           hint={`${insight.activeProsumersCount} prosumers · ${insight.consumersCount} members`}
-          icon={<CheckCircle2 className="w-4 h-4 text-[#16A34A]" />}
+          accent="green"
+          icon={<CheckCircle2 className="w-4 h-4" />}
         />
-        <StatTile
+        <KpiInfographicCard
           label="Reading Completeness"
-          value={`${insight.readingCompletenessPercent.toFixed(1)}%`}
-          accent="navy"
+          value={insight.readingCompletenessPercent}
+          decimals={1}
+          unit="%"
           hint={`${insight.pendingReadingApprovalsCount} pending · ${insight.openAnomaliesCount} open alerts`}
-          icon={<Activity className="w-4 h-4 text-[#082C65]" />}
+          accent="navy"
+          icon={<Activity className="w-4 h-4" />}
         />
       </div>
 
+      {/* Middle Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-8">
           <CardHeader>
-            <CardTitle>Monthly Generation (Green) vs Consumption (Blue)</CardTitle>
+            <CardTitle>Monthly Energy Trends</CardTitle>
           </CardHeader>
           <CardBody>
-            <GenerationVsConsumptionChart data={monthly} />
+            <MinimalTrendChart data={monthly} />
           </CardBody>
         </Card>
 
@@ -151,27 +175,96 @@ export function CommunityInsightsPage() {
             <CardTitle>Community Energy Mix</CardTitle>
           </CardHeader>
           <CardBody>
-            <CommunityMixDonutChart
-              generationKwh={insight.totalApprovedGenerationKwh}
-              consumptionKwh={insight.totalApprovedConsumptionKwh}
-              selfConsumptionKwh={insight.estimatedSelfConsumptionKwh}
+            <SegmentedDonutChart
+              centerLabel="Combined"
+              segments={[
+                { label: 'Self-Consumed', value: selfConsumed, color: '#16A34A' },
+                { label: 'Available Surplus', value: surplus, color: '#C9F75D' },
+                { label: 'Grid Consumed', value: gridImport, color: '#0754C8' },
+              ]}
             />
           </CardBody>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Approved Installation Generation Comparison</CardTitle>
-          <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
-            <Users className="w-3.5 h-3.5" />
-            {installations.length} installation(s)
-          </span>
-        </CardHeader>
-        <CardBody>
-          <InstallationComparisonBarChart data={installations} />
-        </CardBody>
-      </Card>
+      {/* Lower Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle>Approved Generation by Installation</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <RoundedTrackBarChart
+              data={installations.slice(0, 7).map((i) => ({
+                label: `${i.blockNumber}-${i.flatNumber}`,
+                value: Number(i.approvedGenerationKwh),
+              }))}
+            />
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Utilization &amp; Participation Rings</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ConcentricUtilizationRings
+              primaryPercent={insight.readingCompletenessPercent}
+              primaryLabel="Completeness"
+              rings={[
+                {
+                  label: 'Reading Completeness',
+                  percent: insight.readingCompletenessPercent,
+                  valueLabel: `${insight.totalResidencesCount} flats`,
+                  color: '#16A34A',
+                },
+                {
+                  label: 'Solar Self-Use',
+                  percent: selfUsePct,
+                  valueLabel: `${selfConsumed.toLocaleString()} kWh`,
+                  color: '#0754C8',
+                },
+                {
+                  label: 'Prosumer Share',
+                  percent: prosumerPct,
+                  valueLabel: `${insight.activeProsumersCount}/${totalMembers}`,
+                  color: '#082C65',
+                },
+              ]}
+            />
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Bottom Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-6">
+          <CardHeader>
+            <CardTitle>Top Performing Installations</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <TopInstallationsCard installations={installations} />
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <CardHeader>
+            <CardTitle>Community Member Composition</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <SegmentedPerformanceBar
+              title="Prosumer vs Consumer Participation"
+              headlineValue={totalMembers}
+              headlineUnit="active members"
+              segments={[
+                { label: 'Prosumers', count: insight.activeProsumersCount, color: '#16A34A' },
+                { label: 'Consumers', count: insight.consumersCount, color: '#0754C8' },
+              ]}
+              note="Members automatically upgrade to PROSUMER once their first solar installation is approved."
+            />
+          </CardBody>
+        </Card>
+      </div>
     </div>
   );
 }
