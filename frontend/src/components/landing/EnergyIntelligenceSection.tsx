@@ -29,7 +29,7 @@ export function EnergyIntelligenceSection({
   const hasEnergyData = totalVol > 0;
 
   return (
-    <section id="overview" className="max-w-[1360px] mx-auto px-4 sm:px-8 py-24 sm:py-32">
+    <section id="overview" className="max-w-[1360px] mx-auto px-4 sm:px-8 py-16 sm:py-20">
       <motion.div {...reveal} className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0754C8]">

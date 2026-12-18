@@ -13,8 +13,8 @@ export function EditorialCapabilitiesSection() {
       };
 
   return (
-    <section id="features" className="bg-white border-t border-[#E2E8F0] py-24 sm:py-32">
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 space-y-24">
+    <section id="features" className="bg-white border-t border-[#E2E8F0] py-16 sm:py-20">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 space-y-16">
         <motion.div {...reveal} className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0754C8]">
             Platform Capabilities

@@ -29,10 +29,10 @@ export function HeroSection({
   const imageY = useTransform(scrollYProgress, [0, 1], ['0%', '14%']);
 
   return (
-    <section id="home" className="px-3 sm:px-6 pt-3 sm:pt-5">
+    <section id="home" className="px-3 sm:px-6 pt-3 sm:pt-4">
       <div
         ref={heroRef}
-        className="relative max-w-[1400px] mx-auto min-h-[82vh] lg:min-h-[86vh] rounded-[24px] overflow-hidden bg-[#082C65] flex flex-col justify-between"
+        className="relative max-w-[1400px] mx-auto rounded-[24px] overflow-hidden bg-[#082C65] flex flex-col"
       >
         {/* Background Residential Solar Community Photography with Subtle Parallax */}
         <motion.div
@@ -57,7 +57,7 @@ export function HeroSection({
         </motion.div>
 
         {/* Integrated Navigation Bar */}
-        <header className="relative z-20 px-5 sm:px-10 pt-5">
+        <header className="relative z-20 px-6 sm:px-10 lg:px-12 pt-5 pb-2">
           <div className="flex items-center justify-between gap-4">
             <Link to="/" aria-label="SunShare Home">
               <SunShareLogo size={32} lightText />
@@ -128,70 +128,74 @@ export function HeroSection({
           )}
         </header>
 
-        {/* Hero Headline Composition */}
-        <div className="relative z-10 px-5 sm:px-10 py-14 sm:py-20 max-w-4xl">
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#C9F75D]"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#C9F75D]" />
-            <span>Community Renewable Energy Exchange</span>
-            {fromDemo && (
-              <span className="ml-1 px-2 py-0.5 rounded bg-white/15 text-white/90 text-[11px]">
-                Preview Data
-              </span>
-            )}
-          </motion.div>
+        {/* Hero Headline Composition — Balanced Two-Column Editorial Alignment */}
+        <div className="relative z-10 px-6 sm:px-10 lg:px-12 pt-10 pb-14 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+          <div className="lg:col-span-7">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45 }}
+              className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#C9F75D]"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#C9F75D]" />
+              <span>Community Renewable Energy Exchange</span>
+              {fromDemo && (
+                <span className="ml-1 px-2 py-0.5 rounded bg-white/15 text-white/90 text-[11px]">
+                  Preview Data
+                </span>
+              )}
+            </motion.div>
 
-          <motion.h1
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.08 }}
-            className="mt-4 text-[2.75rem] sm:text-6xl lg:text-[4.75rem] xl:text-[5.25rem] font-extrabold text-white leading-[1.01] tracking-[-0.035em]"
-          >
-            Clean energy.
-            <br />
-            Stronger communities.
-          </motion.h1>
+            <motion.h1
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.08 }}
+              className="mt-4 text-[2.75rem] sm:text-6xl lg:text-[4.5rem] xl:text-[5rem] font-extrabold text-white leading-[1.02] tracking-[-0.035em]"
+            >
+              Clean energy.
+              <br />
+              Stronger communities.
+            </motion.h1>
+          </div>
 
-          <motion.p
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.16 }}
-            className="mt-5 text-[15px] sm:text-[17px] text-[#EAF3FF]/95 max-w-xl leading-relaxed"
-          >
-            Connect residential communities through verified renewable energy, transparent insights
-            and collective sustainability.
-          </motion.p>
+          <div className="lg:col-span-5 space-y-6 lg:pb-1">
+            <motion.p
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.16 }}
+              className="text-[15px] sm:text-[17px] text-[#EAF3FF]/95 leading-relaxed"
+            >
+              Connect residential communities through verified renewable energy, transparent
+              insights and collective sustainability.
+            </motion.p>
 
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.24 }}
-            className="mt-8 flex flex-wrap items-center gap-3"
-          >
-            <Button variant="lime" size="lg" onClick={onGetStarted}>
-              Get Started
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-            <a href="#overview">
-              <Button
-                variant="secondary"
-                size="lg"
-                className="!bg-white/12 !text-white !border-white/30 hover:!bg-white/22 backdrop-blur-sm"
-              >
-                Explore Platform
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.24 }}
+              className="flex flex-wrap items-center gap-3"
+            >
+              <Button variant="lime" size="lg" onClick={onGetStarted}>
+                Get Started
+                <ArrowRight className="w-4 h-4" />
               </Button>
-            </a>
-          </motion.div>
+              <a href="#overview">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="!bg-white/12 !text-white !border-white/30 hover:!bg-white/22 backdrop-blur-sm"
+                >
+                  Explore Platform
+                </Button>
+              </a>
+            </motion.div>
+          </div>
         </div>
 
-        {/* Integrated Transparent Metrics Strip with Thin Separators */}
-        <div className="relative z-10 border-t border-white/20 bg-[#082C65]/45 backdrop-blur-md">
+        {/* Integrated Transparent Metrics Strip with Uniform Spacing */}
+        <div className="relative z-10 mt-auto border-t border-white/20 bg-[#082C65]/50 backdrop-blur-md">
           <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/20">
-            <div className="px-6 sm:px-10 py-5 flex items-center justify-between gap-4">
+            <div className="px-6 sm:px-10 lg:px-12 py-5 flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 text-xs font-medium text-[#EAF3FF]/80">
                   <span className="w-2 h-2 rounded-full bg-[#C9F75D]" />
@@ -205,7 +209,7 @@ export function HeroSection({
               <span className="text-[11px] font-mono-num text-[#C9F75D]">Verified</span>
             </div>
 
-            <div className="px-6 sm:px-10 py-5 flex items-center justify-between gap-4">
+            <div className="px-6 sm:px-10 lg:px-12 py-5 flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 text-xs font-medium text-[#EAF3FF]/80">
                   <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
@@ -231,7 +235,7 @@ export function HeroSection({
               </svg>
             </div>
 
-            <div className="px-6 sm:px-10 py-5 flex items-center justify-between gap-4">
+            <div className="px-6 sm:px-10 lg:px-12 py-5 flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 text-xs font-medium text-[#EAF3FF]/80">
                   <span className="w-2 h-2 rounded-full bg-white" />
