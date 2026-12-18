@@ -31,6 +31,19 @@ public class InstallationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(installationService.registerInstallation(request));
     }
 
+    @GetMapping("/community-flats")
+    @PreAuthorize("hasAnyRole('COMMUNITY_MANAGER', 'MEMBER')")
+    public ResponseEntity<List<FlatOption>> getCommunityFlats() {
+        return ResponseEntity.ok(installationService.getCommunityFlats());
+    }
+
+    @PostMapping("/group")
+    @PreAuthorize("hasAnyRole('COMMUNITY_MANAGER', 'MEMBER')")
+    public ResponseEntity<List<InstallationResponse>> registerGroupInstallation(
+            @Valid @RequestBody GroupInstallationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(installationService.registerGroupInstallation(request));
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('COMMUNITY_MANAGER', 'MEMBER')")
     public ResponseEntity<Page<InstallationResponse>> listInstallations(

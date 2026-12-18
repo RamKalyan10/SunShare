@@ -16,7 +16,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Service managing renewable installation registration, Community Explorer visibility,
@@ -29,6 +34,8 @@ public class InstallationService {
 
     private final InstallationRepository installationRepository;
     private final UserRepository userRepository;
+    private final ResidenceRepository residenceRepository;
+    private final CommunityRepository communityRepository;
     private final MeterRepository meterRepository;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
@@ -75,6 +82,115 @@ public class InstallationService {
         auditLogService.log(owner.getId(), "INSTALLATION_SUBMITTED", "Installation", saved.getId(),
                 "Submitted " + saved.getInstallationName() + " (" + saved.getCapacityKw() + " kW)");
         return toResponse(saved, true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FlatOption> getCommunityFlats() {
+        Long communityId = SecurityUtils.getCurrentUser().getCommunityId();
+        return residenceRepository.findByCommunityIdOrderByBlockNumberAscFlatNumberAsc(communityId)
+                .stream()
+                .map(r -> FlatOption.builder()
+                        .id(r.getId())
+                        .blockNumber(r.getBlockNumber())
+                        .flatNumber(r.getFlatNumber())
+                        .build())
+                .toList();
+    }
+
+    @Transactional
+    public List<InstallationResponse> registerGroupInstallation(GroupInstallationRequest req) {
+        UserPrincipal current = SecurityUtils.getCurrentUser();
+        Long communityId = current.getCommunityId();
+        Community community = communityRepository.findById(communityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Community not found"));
+        if (community.getStatus() != CommunityStatus.ACTIVE) {
+            throw new BusinessRuleException("Community is not active");
+        }
+
+        User actor = userRepository.findById(current.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        List<Long> uniqueIds = req.getResidenceIds().stream().distinct().toList();
+        List<Residence> residences = residenceRepository.findAllById(uniqueIds);
+        if (residences.size() != uniqueIds.size()) {
+            throw new ResourceNotFoundException("One or more selected residences were not found");
+        }
+        for (Residence r : residences) {
+            if (!r.getCommunity().getId().equals(communityId)) {
+                throw new ForbiddenOperationException("All participating residences must belong to your community");
+            }
+        }
+
+        BigDecimal perFlatKw = req.getTotalCapacityKw()
+                .divide(BigDecimal.valueOf(residences.size()), 2, RoundingMode.HALF_UP)
+                .max(new BigDecimal("0.10"));
+
+        Map<Long, User> ownerByResidenceId = userRepository.findByCommunityIdAndRole(communityId, Role.MEMBER)
+                .stream()
+                .filter(u -> u.getResidence() != null)
+                .collect(Collectors.toMap(u -> u.getResidence().getId(), u -> u, (a, b) -> a));
+
+        boolean autoApprove = current.getRole() == Role.COMMUNITY_MANAGER;
+        List<InstallationResponse> created = new ArrayList<>();
+
+        for (Residence r : residences) {
+            User owner = ownerByResidenceId.getOrDefault(r.getId(), actor);
+            String label = req.getInstallationName().trim() + " (" + r.getBlockNumber() + "-" + r.getFlatNumber() + ")";
+            Installation inst = Installation.builder()
+                    .community(community)
+                    .residence(r)
+                    .owner(owner)
+                    .installationName(label)
+                    .installationType(InstallationType.SHARED_SOLAR)
+                    .capacityKw(perFlatKw)
+                    .location(req.getLocation())
+                    .commissionedOn(req.getCommissionedOn())
+                    .inverterBrand(req.getInverterBrand())
+                    .inverterModel(req.getInverterModel())
+                    .status(autoApprove ? InstallationStatus.APPROVED : InstallationStatus.SUBMITTED)
+                    .reviewRemarks(autoApprove
+                            ? "Group shared solar installation approved for " + residences.size() + " participating flats"
+                            : "Group shared solar installation request (" + residences.size() + " participating flats)")
+                    .build();
+            Installation saved = installationRepository.save(inst);
+
+            if (autoApprove) {
+                if (owner.getRole() == Role.MEMBER && owner.getMemberType() != MemberType.PROSUMER) {
+                    owner.setMemberType(MemberType.PROSUMER);
+                    userRepository.save(owner);
+                }
+                if (meterRepository.findByInstallationId(saved.getId()).isEmpty()) {
+                    meterRepository.save(Meter.builder()
+                            .residence(r)
+                            .installation(saved)
+                            .meterIdentifier("SOLAR-" + saved.getId() + "-" + r.getBlockNumber() + "-" + r.getFlatNumber())
+                            .meterType(MeterType.PRODUCTION)
+                            .sourceType(SourceType.SOLAR_INVERTER)
+                            .unit("kWh")
+                            .status("ACTIVE")
+                            .build());
+                }
+                if (owner.getRole() == Role.MEMBER) {
+                    notificationService.notifyUser(owner,
+                            "Group installation '" + saved.getInstallationName() + "' (" + perFlatKw + " kW share) has been APPROVED.",
+                            NotificationType.INSTALLATION_APPROVED);
+                }
+            }
+            created.add(toResponse(saved, true));
+        }
+
+        if (!autoApprove) {
+            List<User> managers = userRepository.findByCommunityIdAndRole(communityId, Role.COMMUNITY_MANAGER);
+            for (User manager : managers) {
+                notificationService.notifyUser(manager,
+                        "New group installation '" + req.getInstallationName().trim() + "' (" + residences.size() + " flats) submitted by " + actor.getUsername(),
+                        NotificationType.INSTALLATION_SUBMITTED);
+            }
+        }
+
+        auditLogService.log(actor.getId(), "GROUP_INSTALLATION_CREATED", "Community", communityId,
+                "Registered group installation '" + req.getInstallationName().trim() + "' across " + residences.size() + " flats");
+        return created;
     }
 
     @Transactional(readOnly = true)

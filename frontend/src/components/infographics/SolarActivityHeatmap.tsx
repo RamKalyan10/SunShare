@@ -24,7 +24,7 @@ function toIsoDate(d: Date): string {
 export function SolarActivityHeatmap({ readings }: { readings: ReadingResponse[] }) {
   const [hoveredCell, setHoveredCell] = useState<HeatCell | null>(null);
 
-  const { grid, maxDailyKwh, activeReadingCount } = useMemo(() => {
+  const { grid, minDailyKwh, maxDailyKwh, activeReadingCount } = useMemo(() => {
     const approvedOrPending = readings.filter((r) => r.status !== 'REJECTED');
     const dailyMap = new Map<string, { kwh: number; count: number }>();
 
@@ -44,6 +44,18 @@ export function SolarActivityHeatmap({ readings }: { readings: ReadingResponse[]
         dailyMap.set(key, { kwh: prev.kwh + avgPerDay, count: prev.count + 1 });
       }
     }
+
+    // Compute global lowest & highest daily kWh across all active days for true min-max heatmap scaling
+    let minVal = Infinity;
+    let maxVal = 0;
+    for (const entry of dailyMap.values()) {
+      const rounded = Number(entry.kwh.toFixed(1));
+      if (rounded > 0) {
+        if (rounded < minVal) minVal = rounded;
+        if (rounded > maxVal) maxVal = rounded;
+      }
+    }
+    if (minVal === Infinity) minVal = 0;
 
     // Anchor grid to latest reading periodEnd (or today if no readings)
     let anchor = new Date();
@@ -65,15 +77,12 @@ export function SolarActivityHeatmap({ readings }: { readings: ReadingResponse[]
     startCell.setDate(sunday.getDate() - (totalCells - 1));
 
     const cells: HeatCell[] = [];
-    let maxVal = 0;
-
     for (let i = 0; i < totalCells; i++) {
       const cur = new Date(startCell);
       cur.setDate(startCell.getDate() + i);
       const iso = toIsoDate(cur);
       const entry = dailyMap.get(iso);
       const kwh = entry ? Number(entry.kwh.toFixed(1)) : 0;
-      if (kwh > maxVal) maxVal = kwh;
       cells.push({
         date: iso,
         dayShort: WEEKDAYS[i % 7],
@@ -82,7 +91,12 @@ export function SolarActivityHeatmap({ readings }: { readings: ReadingResponse[]
       });
     }
 
-    return { grid: cells, maxDailyKwh: maxVal, activeReadingCount: approvedOrPending.length };
+    return {
+      grid: cells,
+      minDailyKwh: minVal,
+      maxDailyKwh: maxVal,
+      activeReadingCount: approvedOrPending.length,
+    };
   }, [readings]);
 
   if (activeReadingCount === 0) {
@@ -95,7 +109,8 @@ export function SolarActivityHeatmap({ readings }: { readings: ReadingResponse[]
 
   const getCellStyle = (kwh: number) => {
     if (kwh <= 0 || maxDailyKwh <= 0) return 'bg-[#F1F5F9] border-[#E2E8F0]';
-    const ratio = kwh / maxDailyKwh;
+    const span = maxDailyKwh - minDailyKwh;
+    const ratio = span > 0 ? (kwh - minDailyKwh) / span : 0.5;
     if (ratio >= 0.85) return 'bg-[#C9F75D] border-[#16A34A]/40';
     if (ratio >= 0.6) return 'bg-[#082C65] border-[#082C65]';
     if (ratio >= 0.35) return 'bg-[#0754C8] border-[#0754C8]';
@@ -119,13 +134,13 @@ export function SolarActivityHeatmap({ readings }: { readings: ReadingResponse[]
 
         {/* Low to High Legend */}
         <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
-          <span>Low</span>
+          <span>Low ({minDailyKwh} kWh/d)</span>
           <span className="w-3.5 h-3.5 rounded bg-[#EAF3FF] border border-[#38BDF8]/40" />
           <span className="w-3.5 h-3.5 rounded bg-[#38BDF8]" />
           <span className="w-3.5 h-3.5 rounded bg-[#0754C8]" />
           <span className="w-3.5 h-3.5 rounded bg-[#082C65]" />
           <span className="w-3.5 h-3.5 rounded bg-[#C9F75D] border border-[#16A34A]/40" />
-          <span>Peak</span>
+          <span>Peak ({maxDailyKwh} kWh/d)</span>
         </div>
       </div>
 

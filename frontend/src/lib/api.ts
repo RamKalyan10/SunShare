@@ -18,8 +18,10 @@ import type {
   CreateMemberRequest,
   CsvImportPreviewResponse,
   EmissionReportResponse,
+  FlatOption,
   ForecastResponse,
   ForgotPasswordRequest,
+  GroupInstallationRequest,
   InstallationRequest,
   InstallationResponse,
   InstallationReviewRequest,
@@ -312,6 +314,16 @@ export const api = {
   async createInstallation(body: InstallationRequest): Promise<InstallationResponse> {
     return call(
       async () => (await http.post<InstallationResponse>('/api/installations', body)).data
+    );
+  },
+
+  async getCommunityFlats(): Promise<FlatOption[]> {
+    return call(async () => (await http.get<FlatOption[]>('/api/installations/community-flats')).data);
+  },
+
+  async createGroupInstallation(body: GroupInstallationRequest): Promise<InstallationResponse[]> {
+    return call(
+      async () => (await http.post<InstallationResponse[]>('/api/installations/group', body)).data
     );
   },
 

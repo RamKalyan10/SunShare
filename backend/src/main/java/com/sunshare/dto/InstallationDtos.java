@@ -4,6 +4,7 @@ import com.sunshare.enums.InstallationStatus;
 import com.sunshare.enums.InstallationType;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -13,6 +14,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Data Transfer Objects for registering, reviewing, and returning solar/renewable installation details.
@@ -43,6 +45,33 @@ public class InstallationDtos {
         @NotNull(message = "Decision status is required")
         private InstallationStatus status;
         private String remarks;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class GroupInstallationRequest {
+        @NotBlank(message = "Group installation name is required")
+        private String installationName;
+        @NotNull(message = "Total capacity in kW is required")
+        @DecimalMin(value = "0.1", message = "Capacity must be greater than 0 kW")
+        private BigDecimal totalCapacityKw;
+        private String location;
+        private LocalDate commissionedOn;
+        private String inverterBrand;
+        private String inverterModel;
+        @NotEmpty(message = "Select at least one participating residence")
+        private List<Long> residenceIds;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class FlatOption {
+        private Long id;
+        private String blockNumber;
+        private String flatNumber;
     }
 
     @Data

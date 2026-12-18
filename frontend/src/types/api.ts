@@ -241,6 +241,22 @@ export interface InstallationRequest {
   inverterModel?: string;
 }
 
+export interface FlatOption {
+  id: number;
+  blockNumber: string;
+  flatNumber: string;
+}
+
+export interface GroupInstallationRequest {
+  installationName: string;
+  totalCapacityKw: number;
+  location?: string;
+  commissionedOn?: string;
+  inverterBrand?: string;
+  inverterModel?: string;
+  residenceIds: number[];
+}
+
 export interface InstallationResponse {
   id: number;
   communityId: number;
