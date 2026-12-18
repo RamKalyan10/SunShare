@@ -66,6 +66,12 @@ public class InsightAndReportController {
         return ResponseEntity.ok(insightService.getCommunityForecast(months));
     }
 
+    @GetMapping("/insights/forecast/platform")
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    public ResponseEntity<ForecastResponse> getPlatformForecast(@RequestParam(defaultValue = "6") int months) {
+        return ResponseEntity.ok(insightService.getPlatformForecast(months));
+    }
+
     @GetMapping("/insights/installations")
     @PreAuthorize("hasAnyRole('COMMUNITY_MANAGER', 'MEMBER')")
     public ResponseEntity<List<InstallationSummaryPoint>> getInstallationComparisons() {

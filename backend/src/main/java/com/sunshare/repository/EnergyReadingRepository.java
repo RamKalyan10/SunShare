@@ -109,4 +109,6 @@ public interface EnergyReadingRepository extends JpaRepository<EnergyReading, Lo
     long countByCommunityIdAndStatus(Long communityId, ReadingStatus status);
 
     long countByResidenceIdAndStatus(Long residenceId, ReadingStatus status);
+
+    List<EnergyReading> findByStatusOrderByPeriodStartAsc(ReadingStatus status);
 }

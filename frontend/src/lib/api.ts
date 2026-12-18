@@ -18,6 +18,7 @@ import type {
   CreateMemberRequest,
   CsvImportPreviewResponse,
   EmissionReportResponse,
+  ForecastResponse,
   ForgotPasswordRequest,
   InstallationRequest,
   InstallationResponse,
@@ -485,6 +486,39 @@ export const api = {
   async getInstallationInsights(): Promise<InstallationSummaryPoint[]> {
     return call(
       async () => (await http.get<InstallationSummaryPoint[]>('/api/insights/installations')).data
+    );
+  },
+
+  async getPersonalForecast(months = 6): Promise<ForecastResponse> {
+    return call(
+      async () =>
+        (
+          await http.get<ForecastResponse>('/api/insights/forecast/personal', {
+            params: { months },
+          })
+        ).data
+    );
+  },
+
+  async getCommunityForecast(months = 6): Promise<ForecastResponse> {
+    return call(
+      async () =>
+        (
+          await http.get<ForecastResponse>('/api/insights/forecast/community', {
+            params: { months },
+          })
+        ).data
+    );
+  },
+
+  async getPlatformForecast(months = 6): Promise<ForecastResponse> {
+    return call(
+      async () =>
+        (
+          await http.get<ForecastResponse>('/api/insights/forecast/platform', {
+            params: { months },
+          })
+        ).data
     );
   },
 

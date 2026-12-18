@@ -32,11 +32,23 @@ public class PredictionClientService {
     }
 
     public ForecastResponse predict(String scope, List<MonthlyTrendPoint> history, int horizonMonths) {
-        Map<String, Object> payload = Map.of(
-                "scope", scope,
-                "history", history,
-                "horizonMonths", horizonMonths
-        );
+        return predict(scope, history, horizonMonths, null, null, null);
+    }
+
+    public ForecastResponse predict(
+            String scope,
+            List<MonthlyTrendPoint> history,
+            int horizonMonths,
+            String location,
+            Double capacityKw,
+            Integer residenceCount) {
+        Map<String, Object> payload = new java.util.HashMap<>();
+        payload.put("scope", scope);
+        payload.put("history", history);
+        payload.put("horizonMonths", horizonMonths);
+        if (location != null && !location.isBlank()) payload.put("location", location);
+        if (capacityKw != null) payload.put("capacityKw", capacityKw);
+        if (residenceCount != null) payload.put("residenceCount", residenceCount);
 
         try {
             ForecastResponse response = restClient.post()

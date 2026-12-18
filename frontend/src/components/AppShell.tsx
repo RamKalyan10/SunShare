@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  Sparkles,
   X,
   Zap,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app/installations', label: 'Installations', icon: Zap },
     { to: '/app/readings', label: 'Energy Readings', icon: Gauge },
     { to: '/app/insights', label: 'Community Insights', icon: BarChart3 },
+    { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
     { to: '/app/community-posts', label: 'Opportunity Board', icon: MessageSquare },
   ],
   COMMUNITY_MANAGER: [
@@ -48,6 +50,7 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app/anomalies', label: 'Data-Quality Alerts', icon: Activity },
     { to: '/app/installations', label: 'Installations', icon: Zap },
     { to: '/app/insights', label: 'Community Insights', icon: BarChart3 },
+    { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
     { to: '/app/community-posts', label: 'Opportunity Board', icon: MessageSquare },
     { to: '/app/community', label: 'Community & Members', icon: Settings2 },
     { to: '/app/reports', label: 'Reports', icon: FileBarChart },
@@ -56,6 +59,7 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/app/communities', label: 'Communities', icon: Building2 },
     { to: '/app/pending-requests', label: 'Pending Requests', icon: Clock },
+    { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
   ],
 };
 
@@ -63,6 +67,7 @@ const routeTitles: Record<string, string> = {
   '/app': 'Overview',
   '/app/communities': 'Communities',
   '/app/pending-requests': 'Pending Community Requests',
+  '/app/predictions': 'Energy Predictions',
   '/app/readings': 'Energy Readings',
   '/app/installations': 'Installations',
   '/app/insights': 'Community Insights',

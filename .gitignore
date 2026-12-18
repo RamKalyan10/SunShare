@@ -24,3 +24,17 @@ serviceAccountKey*.json
 
 # Logs
 *.log
+
+# Build & Dependency Artifacts
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+uploads/
+
+# Local Spring / DB Overrides
+**/application-local.properties

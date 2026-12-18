@@ -13,6 +13,7 @@ import { MemberReadingsPage } from './pages/member/MemberReadingsPage';
 import { MemberInstallationsPage } from './pages/member/MemberInstallationsPage';
 import { CommunityBoardPage } from './pages/shared/CommunityBoardPage';
 import { CommunityInsightsPage } from './pages/shared/CommunityInsightsPage';
+import { PredictionsPage } from './pages/shared/PredictionsPage';
 import { ManagerOverview } from './pages/manager/ManagerOverview';
 import { ManagerReadingsPage } from './pages/manager/ManagerReadingsPage';
 import { ManagerAnomaliesPage } from './pages/manager/ManagerAnomaliesPage';
@@ -41,6 +42,7 @@ function WorkspaceRoutes() {
               <Route path="readings" element={<MemberReadingsPage />} />
               <Route path="installations" element={<MemberInstallationsPage />} />
               <Route path="insights" element={<CommunityInsightsPage />} />
+              <Route path="predictions" element={<PredictionsPage />} />
               <Route path="community-posts" element={<CommunityBoardPage />} />
             </>
           )}
@@ -50,6 +52,7 @@ function WorkspaceRoutes() {
               <Route path="anomalies" element={<ManagerAnomaliesPage />} />
               <Route path="installations" element={<ManagerInstallationsPage />} />
               <Route path="insights" element={<CommunityInsightsPage />} />
+              <Route path="predictions" element={<PredictionsPage />} />
               <Route path="community" element={<ManagerMembersPage />} />
               <Route path="community-posts" element={<CommunityBoardPage />} />
               <Route path="reports" element={<ManagerReportsPage />} />
@@ -59,6 +62,7 @@ function WorkspaceRoutes() {
             <>
               <Route path="communities" element={<PlatformAdminPage activeTab="COMMUNITIES" />} />
               <Route path="pending-requests" element={<PlatformAdminPage activeTab="PENDING" />} />
+              <Route path="predictions" element={<PredictionsPage />} />
             </>
           )}
           <Route path="*" element={<Navigate to="/app" replace />} />

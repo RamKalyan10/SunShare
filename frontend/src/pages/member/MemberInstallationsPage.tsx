@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Eye, Plus, Search, Sun } from 'lucide-react';
+import { Eye, Plus, RefreshCw, Search, Sun } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -24,7 +24,7 @@ import {
 } from '../../components/ui';
 
 export function MemberInstallationsPage() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const [mine, setMine] = useState<InstallationResponse[]>([]);
   const [explorer, setExplorer] = useState<InstallationResponse[]>([]);
@@ -74,6 +74,15 @@ export function MemberInstallationsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      refreshProfile().catch(() => {});
+      load();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [load, refreshProfile]);
 
   const filteredExplorer = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -143,10 +152,24 @@ export function MemberInstallationsPage() {
             meter.
           </p>
         </div>
-        <Button variant="lime" onClick={() => setOpen(true)}>
-          <Plus className="w-4 h-4" />
-          Register Installation
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              refreshProfile().catch(() => {});
+              load();
+            }}
+            disabled={loading}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Button variant="lime" onClick={() => setOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Register Installation
+          </Button>
+        </div>
       </div>
 
       {user?.memberType === 'CONSUMER' && (

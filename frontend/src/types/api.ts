@@ -382,6 +382,20 @@ export interface MonthlyTrendPoint {
   consumptionKwh: number;
 }
 
+export interface ForecastPoint {
+  month: string;
+  predictedGenerationKwh: number;
+  predictedConsumptionKwh: number;
+  estimatedNetBalanceKwh: number;
+}
+
+export interface ForecastResponse {
+  scope: string;
+  method: string;
+  disclaimer: string;
+  forecasts: ForecastPoint[];
+}
+
 export interface InstallationSummaryPoint {
   installationId: number;
   installationName: string;

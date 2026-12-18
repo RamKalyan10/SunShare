@@ -122,17 +122,50 @@ public class InsightAndReportService {
 
     @Transactional(readOnly = true)
     public ForecastResponse getCommunityForecast(int months) {
+        Long communityId = SecurityUtils.getCurrentUser().getCommunityId();
         List<MonthlyTrendPoint> history = getMonthlyTrends(null, null);
-        return predictionClientService.predict("COMMUNITY", history, months);
+        Community community = communityId != null ? communityRepository.findById(communityId).orElse(null) : null;
+        String location = community != null ? community.getCity() + ", " + community.getState() : null;
+        double capKw = communityId != null
+                ? installationRepository.findByCommunityIdAndStatus(communityId, InstallationStatus.APPROVED, Pageable.unpaged())
+                        .stream().mapToDouble(i -> i.getCapacityKw().doubleValue()).sum()
+                : 0.0;
+        int resCount = communityId != null
+                ? (int) Math.max(1, residenceRepository.countByCommunityId(communityId))
+                : 1;
+        return predictionClientService.predict("COMMUNITY", history, months, location, capKw, resCount);
     }
 
     @Transactional(readOnly = true)
     public ForecastResponse getPersonalForecast(int months) {
-        Long residenceId = SecurityUtils.getCurrentUser().getResidenceId();
+        UserPrincipal current = SecurityUtils.getCurrentUser();
+        Long residenceId = current.getResidenceId();
+        Long communityId = current.getCommunityId();
         List<MonthlyTrendPoint> history = residenceId != null
                 ? aggregateMonthly(readingRepository.findApprovedByResidence(residenceId))
                 : List.of();
-        return predictionClientService.predict("PERSONAL", history, months);
+        Community community = communityId != null ? communityRepository.findById(communityId).orElse(null) : null;
+        String location = community != null ? community.getCity() + ", " + community.getState() : null;
+        double capKw = installationRepository.findByOwnerIdOrderByCreatedAtDesc(current.getId())
+                .stream()
+                .filter(i -> i.getStatus() == InstallationStatus.APPROVED)
+                .mapToDouble(i -> i.getCapacityKw().doubleValue())
+                .sum();
+        return predictionClientService.predict("PERSONAL", history, months, location, capKw, 1);
+    }
+
+    @Transactional(readOnly = true)
+    public ForecastResponse getPlatformForecast(int months) {
+        List<MonthlyTrendPoint> history = aggregateMonthly(
+                readingRepository.findByStatusOrderByPeriodStartAsc(ReadingStatus.APPROVED)
+        );
+        double capKw = installationRepository.findAll()
+                .stream()
+                .filter(i -> i.getStatus() == InstallationStatus.APPROVED)
+                .mapToDouble(i -> i.getCapacityKw().doubleValue())
+                .sum();
+        int resCount = (int) Math.max(1, residenceRepository.count());
+        return predictionClientService.predict("PLATFORM", history, months, "India (Multi-Community)", capKw, resCount);
     }
 
     private List<MonthlyTrendPoint> aggregateMonthly(List<EnergyReading> readings) {
