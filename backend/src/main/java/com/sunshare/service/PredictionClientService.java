@@ -6,6 +6,7 @@ import com.sunshare.dto.InsightDtos.MonthlyTrendPoint;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -27,8 +28,17 @@ public class PredictionClientService {
     private final String serviceUrl;
 
     public PredictionClientService(@Value("${sunshare.prediction.service-url:http://localhost:8000}") String serviceUrl) {
-        this.serviceUrl = serviceUrl;
+        this.serviceUrl = serviceUrl != null ? serviceUrl.replaceAll("/+$", "") : "http://localhost:8000";
         this.restClient = RestClient.create();
+    }
+
+    @Scheduled(fixedRate = 600_000, initialDelay = 30_000)
+    public void keepMlServiceWarm() {
+        try {
+            restClient.get().uri(serviceUrl + "/health").retrieve().toBodilessEntity();
+        } catch (Exception ex) {
+            log.debug("ML service keep-alive ping skipped: {}", ex.getMessage());
+        }
     }
 
     public ForecastResponse predict(String scope, List<MonthlyTrendPoint> history, int horizonMonths) {
