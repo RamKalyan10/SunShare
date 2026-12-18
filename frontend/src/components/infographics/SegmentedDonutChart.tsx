@@ -37,8 +37,8 @@ export function SegmentedDonutChart({
   const radius = 68;
   const strokeWidth = 20;
   const circumference = 2 * Math.PI * radius;
-  // Account for strokeLinecap="round" adding strokeWidth/2 to each end (strokeWidth total) + visual gap
-  const gapPx = nonZero.length > 1 ? strokeWidth + 10 : 0;
+  // Account for strokeLinecap="round" adding strokeWidth total + clear 14px gap
+  const gapPx = nonZero.length > 1 ? strokeWidth + 14 : 0;
 
   let cumulativeOffset = 0;
 

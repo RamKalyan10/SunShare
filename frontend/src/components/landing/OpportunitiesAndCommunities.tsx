@@ -55,8 +55,8 @@ export function OpportunitiesAndCommunities({
   return (
     <>
       {/* 7. Community Opportunities — Image-Led Feature Tiles */}
-      <section id="community" className="bg-white border-t border-[#E2E8F0] py-16 sm:py-20">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 space-y-12">
+      <section id="community" className="bg-white border-t border-[#E2E8F0] py-14 sm:py-16">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 space-y-9">
           <motion.div {...reveal} className="flex flex-wrap items-end justify-between gap-6">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0754C8]">
@@ -105,7 +105,7 @@ export function OpportunitiesAndCommunities({
       </section>
 
       {/* 8. Active Communities — Compact Visual Community Profiles */}
-      <section className="bg-[#EAF3FF]/45 border-t border-[#E2E8F0] py-16 sm:py-20">
+      <section className="bg-[#EAF3FF]/45 border-t border-[#E2E8F0] py-14 sm:py-16">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 space-y-10">
           <motion.div {...reveal} className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -195,7 +195,7 @@ export function OpportunitiesAndCommunities({
       </section>
 
       {/* 9. Sustainability & Climate Impact (UN SDG 7 & SDG 13) */}
-      <section id="about" className="bg-white border-t border-[#E2E8F0] py-16 sm:py-20">
+      <section id="about" className="bg-white border-t border-[#E2E8F0] py-14 sm:py-16">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <motion.div {...reveal} className="lg:col-span-6 space-y-6">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#16A34A]">

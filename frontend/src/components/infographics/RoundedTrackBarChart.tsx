@@ -5,16 +5,19 @@ export interface TrackBarDatum {
   label: string;
   value: number;
   sublabel?: string;
+  color?: string;
 }
 
 export function RoundedTrackBarChart({
   data,
   unit = 'kWh',
   emptyMessage = 'No approved generation records available yet.',
+  showPeakBadge = true,
 }: {
   data: TrackBarDatum[];
   unit?: string;
   emptyMessage?: string;
+  showPeakBadge?: boolean;
 }) {
   const shouldReduceMotion = useReducedMotion();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -38,12 +41,12 @@ export function RoundedTrackBarChart({
   return (
     <div className="space-y-4">
       <div
-        className="grid gap-3 items-end h-56 pt-8"
+        className="grid gap-3 items-end h-56 pt-10"
         style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}
       >
         {data.map((item, idx) => {
           const pct = Math.max(8, Math.round((item.value / maxVal) * 100));
-          const isPeak = idx === peakIdx && item.value > 0;
+          const isPeak = showPeakBadge && idx === peakIdx && item.value > 0;
           const isActive = idx === activeIdx;
 
           return (
@@ -60,7 +63,7 @@ export function RoundedTrackBarChart({
               {/* Floating Tooltip Pill clamped within card edges */}
               {isActive && (
                 <div
-                  className={`absolute -top-8 z-10 px-2.5 py-1 rounded-lg bg-[#082C65] text-white text-[11px] font-mono-num font-semibold whitespace-nowrap shadow-md ${
+                  className={`absolute -top-9 z-10 px-2.5 py-1 rounded-lg bg-[#082C65] text-white text-[11px] font-mono-num font-semibold whitespace-nowrap shadow-md ${
                     idx === 0
                       ? 'left-0'
                       : idx === data.length - 1
@@ -74,18 +77,21 @@ export function RoundedTrackBarChart({
               )}
 
               {/* Rounded Background Track */}
-              <div className="relative w-7 sm:w-9 flex-1 rounded-full bg-[#EAF3FF] p-1 flex items-end overflow-hidden border border-[#E2E8F0]/60">
+              <div className="relative w-8 sm:w-10 flex-1 rounded-full bg-[#EAF3FF] p-1 flex items-end overflow-hidden border border-[#E2E8F0]/60">
                 <motion.div
                   initial={shouldReduceMotion ? { height: `${pct}%` } : { height: '0%' }}
                   whileInView={{ height: `${pct}%` }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.45, delay: idx * 0.04, ease: 'easeInOut' }}
+                  style={item.color ? { backgroundColor: item.color } : undefined}
                   className={`w-full rounded-full transition-colors ${
-                    isPeak
-                      ? 'bg-[#16A34A] ring-2 ring-[#C9F75D]/70'
-                      : isActive
-                        ? 'bg-[#0754C8]'
-                        : 'bg-[#082C65]'
+                    item.color
+                      ? ''
+                      : isPeak
+                        ? 'bg-[#16A34A] ring-2 ring-[#C9F75D]/70'
+                        : isActive
+                          ? 'bg-[#0754C8]'
+                          : 'bg-[#082C65]'
                   }`}
                 />
               </div>

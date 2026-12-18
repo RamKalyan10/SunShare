@@ -29,13 +29,13 @@ export function EnergyIntelligenceSection({
   const hasEnergyData = totalVol > 0;
 
   return (
-    <section id="overview" className="max-w-[1360px] mx-auto px-4 sm:px-8 py-16 sm:py-20">
+    <section id="overview" className="max-w-[1360px] mx-auto px-4 sm:px-8 py-14 sm:py-16">
       <motion.div {...reveal} className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0754C8]">
             Community Energy Intelligence
           </p>
-          <h2 className="mt-3 text-3xl sm:text-[2.75rem] font-bold text-[#101828] leading-[1.1]">
+          <h2 className="mt-2.5 text-3xl sm:text-[2.5rem] font-bold text-[#101828] leading-[1.1]">
             Verified totals across participating solar neighborhoods
           </h2>
         </div>
@@ -48,13 +48,13 @@ export function EnergyIntelligenceSection({
       </motion.div>
 
       {/* Asymmetrical Bento Composition */}
-      <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="mt-9 grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Tall Feature Tile: Approved Renewable Generation (6 cols) */}
         <motion.div
           {...reveal}
-          className="lg:col-span-6 rounded-[24px] bg-white border border-[#E2E8F0] p-7 sm:p-9 flex flex-col justify-between gap-8"
+          className="lg:col-span-6 rounded-[24px] bg-white border border-[#E2E8F0] p-7 sm:p-8 flex flex-col justify-between gap-6"
         >
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
                 Approved Renewable Generation
@@ -81,10 +81,10 @@ export function EnergyIntelligenceSection({
           {hasEnergyData ? (
             <div className="pt-4 border-t border-[#E2E8F0]">
               <RoundedTrackBarChart
+                showPeakBadge={false}
                 data={[
-                  { label: 'Solar Gen', value: gen },
-                  { label: 'Grid Cons', value: cons },
-                  { label: 'Combined', value: totalVol },
+                  { label: 'Approved Solar', value: gen, color: '#16A34A' },
+                  { label: 'Grid Consumption', value: cons, color: '#0754C8' },
                 ]}
               />
             </div>

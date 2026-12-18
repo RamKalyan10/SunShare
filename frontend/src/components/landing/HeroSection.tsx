@@ -129,7 +129,7 @@ export function HeroSection({
         </header>
 
         {/* Hero Headline Composition — Balanced Two-Column Editorial Alignment */}
-        <div className="relative z-10 px-6 sm:px-10 lg:px-12 pt-10 pb-14 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
+        <div className="relative z-10 px-6 sm:px-10 lg:px-12 py-10 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end">
           <div className="lg:col-span-7">
             <motion.div
               initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
@@ -209,10 +209,10 @@ export function HeroSection({
               <span className="text-[11px] font-mono-num text-[#C9F75D]">Verified</span>
             </div>
 
-            <div className="px-6 sm:px-10 lg:px-12 py-5 flex items-center justify-between gap-4">
-              <div>
+            <div className="px-6 sm:px-10 lg:px-12 py-4 sm:py-5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs font-medium text-[#EAF3FF]/80">
-                  <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
+                  <span className="w-2 h-2 rounded-full bg-[#38BDF8] shrink-0" />
                   <span>Recorded Grid Consumption</span>
                 </div>
                 <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white">
@@ -224,30 +224,22 @@ export function HeroSection({
                   <span className="ml-1.5 text-xs font-medium text-[#EAF3FF]/75">kWh</span>
                 </p>
               </div>
-              <svg width="46" height="18" viewBox="0 0 46 18" fill="none" aria-hidden="true">
-                <path
-                  d="M2 14L12 10L22 12L33 6L44 4"
-                  stroke="#38BDF8"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <span className="text-[11px] font-mono-num text-[#38BDF8] shrink-0">Approved</span>
             </div>
 
-            <div className="px-6 sm:px-10 lg:px-12 py-5 flex items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-medium text-[#EAF3FF]/80">
-                  <span className="w-2 h-2 rounded-full bg-white" />
-                  <span>Active Microgrids</span>
-                </div>
-                <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white">
+            <div className="px-6 sm:px-10 lg:px-12 py-4 sm:py-5 flex flex-col justify-center">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#EAF3FF]/80">
+                <span className="w-2 h-2 rounded-full bg-white shrink-0" />
+                <span>Active Microgrids</span>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <span className="text-2xl sm:text-3xl font-extrabold text-white">
                   {stats ? <AnimatedNumber value={stats.registeredCommunities} /> : '—'}
-                  <span className="ml-2 text-xs font-normal text-[#EAF3FF]/80">
-                    · {stats ? stats.participatingResidences : '—'} residences ·{' '}
-                    {stats ? stats.registeredInstallations : '—'} arrays
-                  </span>
-                </p>
+                </span>
+                <span className="text-xs font-mono-num text-[#EAF3FF]/80">
+                  {stats ? stats.participatingResidences : '—'} residences ·{' '}
+                  {stats ? stats.registeredInstallations : '—'} arrays
+                </span>
               </div>
             </div>
           </div>

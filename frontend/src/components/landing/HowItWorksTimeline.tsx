@@ -40,7 +40,7 @@ export function HowItWorksTimeline() {
   return (
     <section
       id="how-it-works"
-      className="max-w-[1360px] mx-auto px-4 sm:px-8 py-16 sm:py-20"
+      className="max-w-[1360px] mx-auto px-4 sm:px-8 py-14 sm:py-16"
     >
       <motion.div
         initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
