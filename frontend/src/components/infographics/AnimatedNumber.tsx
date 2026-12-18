@@ -6,11 +6,13 @@ export function AnimatedNumber({
   decimals = 0,
   prefix = '',
   suffix = '',
+  mono = true,
 }: {
   value: number;
   decimals?: number;
   prefix?: string;
   suffix?: string;
+  mono?: boolean;
 }) {
   const shouldReduceMotion = useReducedMotion();
   const [display, setDisplay] = useState(shouldReduceMotion ? value : 0);
@@ -46,7 +48,7 @@ export function AnimatedNumber({
   });
 
   return (
-    <span className="font-mono-num">
+    <span className={mono ? 'font-mono-num' : 'tabular-nums'}>
       {prefix}
       {formatted}
       {suffix}

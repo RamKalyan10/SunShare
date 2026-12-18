@@ -83,8 +83,18 @@ export function EnergyIntelligenceSection({
               <RoundedTrackBarChart
                 showPeakBadge={false}
                 data={[
-                  { label: 'Approved Solar', value: gen, color: '#16A34A' },
-                  { label: 'Grid Consumption', value: cons, color: '#0754C8' },
+                  {
+                    label: 'Approved Solar',
+                    value: gen,
+                    gradientBottom: '#087E42',
+                    gradientTop: '#83D96C',
+                  },
+                  {
+                    label: 'Grid Consumption',
+                    value: cons,
+                    gradientBottom: '#1046B6',
+                    gradientTop: '#78B6F4',
+                  },
                 ]}
               />
             </div>
@@ -125,9 +135,22 @@ export function EnergyIntelligenceSection({
               {hasEnergyData ? (
                 <SegmentedDonutChart
                   centerLabel="Verified Mix"
+                  showPrimaryPercent
                   segments={[
-                    { label: 'Solar Gen', value: gen, color: '#16A34A' },
-                    { label: 'Grid Cons', value: cons, color: '#0754C8' },
+                    {
+                      label: 'Solar Generation',
+                      value: gen,
+                      color: '#16A34A',
+                      gradientFrom: '#087E42',
+                      gradientTo: '#83D96C',
+                    },
+                    {
+                      label: 'Grid Consumption',
+                      value: cons,
+                      color: '#0754C8',
+                      gradientFrom: '#1046B6',
+                      gradientTo: '#78B6F4',
+                    },
                   ]}
                 />
               ) : (
