@@ -1,0 +1,26 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.sublime-workspace
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+firebase-service-account*.json
+serviceAccountKey*.json
+*-firebase-adminsdk-*.json
+
+# Logs
+*.log

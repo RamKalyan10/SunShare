@@ -1,0 +1,7 @@
+# Database Dumps & Local Backups
+*.bak
+*.dump
+*.sqlite
+*.db
+*_backup.sql
+*.tmp

@@ -42,6 +42,9 @@ public class EnergyReadingService {
     public ReadingResponse submitProductionReading(ProductionReadingRequest req, MultipartFile evidenceFile) {
         UserPrincipal current = SecurityUtils.getCurrentUser();
         User user = findUser(current.getId());
+        if (user.getMemberType() != MemberType.PROSUMER) {
+            throw new BusinessRuleException("Only approved PROSUMER accounts can submit production meter readings");
+        }
 
         Installation installation = installationRepository.findById(req.getInstallationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Installation not found"));
@@ -76,6 +79,9 @@ public class EnergyReadingService {
     public ReadingResponse submitConsumptionReading(ConsumptionReadingRequest req, MultipartFile evidenceFile) {
         UserPrincipal current = SecurityUtils.getCurrentUser();
         User user = findUser(current.getId());
+        if (user.getMemberType() != MemberType.PROSUMER) {
+            throw new BusinessRuleException("Only approved PROSUMER accounts can submit production meter readings");
+        }
         if (user.getResidence() == null) {
             throw new BusinessRuleException("Member must be assigned to a residence");
         }

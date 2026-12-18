@@ -137,6 +137,7 @@ public class CommunityDtos {
         private MemberType memberType;
         private String email;
         private String phone;
+        private String temporaryPassword;
     }
 
     @Data
@@ -187,6 +188,22 @@ public class CommunityDtos {
         private int invalidRows;
         private boolean committed;
         private List<CsvImportRowResult> rows;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class BulkGenerateMembersRequest {
+        private List<String> blocksOrStreets;
+        @Min(value = 1, message = "Number of blocks/streets must be at least 1")
+        private Integer numberOfBlocks;
+        @NotNull(message = "Flats per block is required")
+        @Min(value = 1, message = "Flats per block must be at least 1")
+        private Integer flatsPerBlock;
+        private Integer startingFlatNumber = 101;
+        @NotNull(message = "Default member type is required")
+        private MemberType defaultMemberType;
+        private String defaultPassword;
     }
 
     @Data

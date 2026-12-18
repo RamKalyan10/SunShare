@@ -46,6 +46,7 @@ public class InsightAndReportService {
     private final CommunityPostRepository postRepository;
     private final EmissionFactorRepository emissionFactorRepository;
     private final AuditLogService auditLogService;
+    private final PredictionClientService predictionClientService;
 
     @Transactional(readOnly = true)
     public PersonalInsightResponse getPersonalInsights() {
@@ -116,8 +117,25 @@ public class InsightAndReportService {
     @Transactional(readOnly = true)
     public List<MonthlyTrendPoint> getMonthlyTrends(LocalDate fromDate, LocalDate toDate) {
         Long communityId = SecurityUtils.getCurrentUser().getCommunityId();
-        List<EnergyReading> readings = readingRepository.findApprovedByCommunityAndPeriod(communityId, fromDate, toDate);
+        return aggregateMonthly(readingRepository.findApprovedByCommunityAndPeriod(communityId, fromDate, toDate));
+    }
 
+    @Transactional(readOnly = true)
+    public ForecastResponse getCommunityForecast(int months) {
+        List<MonthlyTrendPoint> history = getMonthlyTrends(null, null);
+        return predictionClientService.predict("COMMUNITY", history, months);
+    }
+
+    @Transactional(readOnly = true)
+    public ForecastResponse getPersonalForecast(int months) {
+        Long residenceId = SecurityUtils.getCurrentUser().getResidenceId();
+        List<MonthlyTrendPoint> history = residenceId != null
+                ? aggregateMonthly(readingRepository.findApprovedByResidence(residenceId))
+                : List.of();
+        return predictionClientService.predict("PERSONAL", history, months);
+    }
+
+    private List<MonthlyTrendPoint> aggregateMonthly(List<EnergyReading> readings) {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM");
         Map<String, BigDecimal[]> byMonth = new TreeMap<>();
         for (EnergyReading r : readings) {

@@ -6,72 +6,125 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.UserRecord;
 import com.sunshare.exception.BadRequestException;
+import com.sunshare.exception.BusinessRuleException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * Service for creating, updating, and disabling user accounts in Firebase Authentication
  * alongside the SunShare relational database, and generating community-scoped login emails.
+ * Uses Firebase Admin SDK when a service account is configured, or falls back to
+ * Firebase Identity Toolkit REST API using the Web API key when org policies restrict key files.
  */
 @Service
 @Slf4j
 public class FirebaseUserProvisioningService {
 
+    private final RestClient restClient = RestClient.create();
+
+    @Value("${sunshare.firebase.web-api-key:}")
+    private String webApiKey;
+
     /**
      * Builds the standardized community member login email:
-     * {@code house<block>-<flat>@<communitySlug>.com} (e.g. {@code housea-101@greenheights.com}).
+     * {@code h<block><flat>@<communitySlug>.com} (e.g. {@code ha101@greenheights.com}).
      */
     public String buildHouseLoginEmail(String block, String flat, String communityName) {
         String b = sanitizeSegment(block);
         String f = sanitizeSegment(flat);
         String domain = sanitizeSegment(communityName);
-        return "house" + b + "-" + f + "@" + domain + ".com";
+        return "h" + b + f + "@" + domain + ".com";
     }
 
-    /**
-     * Builds a login email for Community Managers or Platform Admins:
-     * {@code <username>@<communitySlug>.com} or {@code <username>@sunshare.com}.
-     */
     public String buildStaffLoginEmail(String username, String communityName) {
         String u = sanitizeSegment(username);
         String domain = communityName != null ? sanitizeSegment(communityName) : "sunshare";
         return u + "@" + domain + ".com";
     }
 
-    /**
-     * Creates or retrieves an existing Firebase Auth user for the given email and initial password.
-     * Returns {@link Optional#empty()} if Firebase Admin credentials are not configured in this environment.
-     */
     public Optional<String> createOrGetFirebaseUser(String email, String password, String displayName) {
         if (password == null || password.length() < 6) {
             throw new BadRequestException("Firebase password must be at least 6 characters");
         }
-        if (FirebaseApp.getApps().isEmpty()) {
-            return Optional.empty();
-        }
-        try {
-            FirebaseAuth auth = FirebaseAuth.getInstance();
+
+        if (!FirebaseApp.getApps().isEmpty()) {
             try {
-                UserRecord existing = auth.getUserByEmail(email);
-                return Optional.of(existing.getUid());
-            } catch (FirebaseAuthException ex) {
-                if (ex.getAuthErrorCode() != AuthErrorCode.USER_NOT_FOUND) {
-                    throw ex;
+                FirebaseAuth auth = FirebaseAuth.getInstance();
+                try {
+                    UserRecord existing = auth.getUserByEmail(email);
+                    return Optional.of(existing.getUid());
+                } catch (FirebaseAuthException ex) {
+                    if (ex.getAuthErrorCode() != AuthErrorCode.USER_NOT_FOUND) {
+                        throw ex;
+                    }
+                    UserRecord.CreateRequest request = new UserRecord.CreateRequest()
+                            .setEmail(email)
+                            .setPassword(password)
+                            .setDisplayName(displayName)
+                            .setEmailVerified(true);
+                    UserRecord created = auth.createUser(request);
+                    return Optional.of(created.getUid());
                 }
-                UserRecord.CreateRequest request = new UserRecord.CreateRequest()
-                        .setEmail(email)
-                        .setPassword(password)
-                        .setDisplayName(displayName)
-                        .setEmailVerified(true);
-                UserRecord created = auth.createUser(request);
-                return Optional.of(created.getUid());
+            } catch (Exception ex) {
+                log.error("Could not provision Firebase user via Admin SDK for {}: {}", email, ex.getMessage());
+                throw new BusinessRuleException("Failed to create user in Firebase Authentication: " + ex.getMessage());
             }
-        } catch (Exception ex) {
-            log.error("Could not provision Firebase user for {}: {}", email, ex.getMessage());
+        }
+
+        if (!StringUtils.hasText(webApiKey)) {
+            log.warn("Neither Firebase Admin SDK nor Web API key configured; skipping Firebase user creation for {}", email);
             return Optional.empty();
         }
+
+        return createOrGetViaIdentityToolkit(email, password, displayName);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Optional<String> createOrGetViaIdentityToolkit(String email, String password, String displayName) {
+        try {
+            Map<String, Object> body = Map.of(
+                    "email", email,
+                    "password", password,
+                    "displayName", displayName != null ? displayName : email,
+                    "returnSecureToken", false
+            );
+            Map<String, Object> res = restClient.post()
+                    .uri("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + webApiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(Map.class);
+            if (res != null && res.get("localId") != null) {
+                return Optional.of(String.valueOf(res.get("localId")));
+            }
+        } catch (HttpClientErrorException ex) {
+            if (ex.getResponseBodyAsString().contains("EMAIL_EXISTS")) {
+                try {
+                    Map<String, Object> signInRes = restClient.post()
+                            .uri("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + webApiKey)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(Map.of("email", email, "password", password, "returnSecureToken", false))
+                            .retrieve()
+                            .body(Map.class);
+                    if (signInRes != null && signInRes.get("localId") != null) {
+                        return Optional.of(String.valueOf(signInRes.get("localId")));
+                    }
+                } catch (Exception ignored) {
+                    return Optional.empty();
+                }
+            } else {
+                throw new BusinessRuleException("Failed to create user in Firebase Authentication: " + ex.getResponseBodyAsString());
+            }
+        }
+        return Optional.empty();
     }
 
     public void updateFirebasePassword(String firebaseUid, String newPassword) {
