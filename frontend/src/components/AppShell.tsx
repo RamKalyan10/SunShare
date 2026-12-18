@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   FileBarChart,
   Gauge,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  Sparkles,
   X,
   Zap,
 } from 'lucide-react';
@@ -39,6 +41,7 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app/installations', label: 'Installations', icon: Zap },
     { to: '/app/readings', label: 'Energy Readings', icon: Gauge },
     { to: '/app/insights', label: 'Community Insights', icon: BarChart3 },
+    { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
     { to: '/app/community-posts', label: 'Opportunity Board', icon: MessageSquare },
   ],
   COMMUNITY_MANAGER: [
@@ -47,15 +50,24 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app/anomalies', label: 'Data-Quality Alerts', icon: Activity },
     { to: '/app/installations', label: 'Installations', icon: Zap },
     { to: '/app/insights', label: 'Community Insights', icon: BarChart3 },
+    { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
     { to: '/app/community-posts', label: 'Opportunity Board', icon: MessageSquare },
     { to: '/app/community', label: 'Community & Members', icon: Settings2 },
     { to: '/app/reports', label: 'Reports', icon: FileBarChart },
   ],
-  PLATFORM_ADMIN: [{ to: '/app', label: 'Communities', icon: Building2, end: true }],
+  PLATFORM_ADMIN: [
+    { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/app/communities', label: 'Communities', icon: Building2 },
+    { to: '/app/pending-requests', label: 'Pending Requests', icon: Clock },
+    { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
+  ],
 };
 
 const routeTitles: Record<string, string> = {
   '/app': 'Overview',
+  '/app/communities': 'Communities',
+  '/app/pending-requests': 'Pending Community Requests',
+  '/app/predictions': 'Energy Predictions',
   '/app/readings': 'Energy Readings',
   '/app/installations': 'Installations',
   '/app/insights': 'Community Insights',
@@ -66,7 +78,7 @@ const routeTitles: Record<string, string> = {
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, isDemoMode, enterDemoAsRole, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -185,30 +197,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
 
-      {isDemoMode && !isCompact && (
-        <div className="p-3 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-1.5">
-          <label
-            htmlFor="demo-role-select"
-            className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]"
-          >
-            Demo Role Switch
-          </label>
-          <select
-            id="demo-role-select"
-            className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-[#101828]"
-            value={user.role}
-            onChange={(e) => {
-              enterDemoAsRole(e.target.value as Role);
-              navigate('/app');
-            }}
-          >
-            <option value="MEMBER">Prosumer / Member</option>
-            <option value="COMMUNITY_MANAGER">Cooperative Coordinator</option>
-            <option value="PLATFORM_ADMIN">Platform Admin</option>
-          </select>
-        </div>
-      )}
-
       <div className="p-2.5 border-t border-[#E2E8F0]">
         <Button
           variant="ghost"
@@ -272,12 +260,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {isDemoMode && (
-              <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-lg bg-[#FFFBEB] border border-[#F59E0B]/30 text-[11px] font-semibold text-[#B45309]">
-                Development Mock Mode
-              </span>
-            )}
-
             {/* Notification Centre */}
             <div className="relative">
               <button

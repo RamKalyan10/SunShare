@@ -60,6 +60,7 @@ export function ManagerMembersPage() {
   const [memberType, setMemberType] = useState<MemberType>('CONSUMER');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [memberDefaultPassword, setMemberDefaultPassword] = useState('SunShare@123');
   const [createdCredential, setCreatedCredential] = useState<MemberResponse | null>(null);
 
   const [resetTarget, setResetTarget] = useState<MemberResponse | null>(null);
@@ -67,9 +68,18 @@ export function ManagerMembersPage() {
   const [resetMessage, setResetMessage] = useState<string | null>(null);
 
   const [csvModal, setCsvModal] = useState(false);
+  const [bulkMode, setBulkMode] = useState<'CSV' | 'GENERATOR'>('CSV');
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvPreview, setCsvPreview] = useState<CsvImportPreviewResponse | null>(null);
   const [csvLoading, setCsvLoading] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+
+  const [genBlocksText, setGenBlocksText] = useState('');
+  const [genNumBlocks, setGenNumBlocks] = useState('4');
+  const [genFlatsPerBlock, setGenFlatsPerBlock] = useState('5');
+  const [genStartingFlat, setGenStartingFlat] = useState('101');
+  const [genDefaultMemberType, setGenDefaultMemberType] = useState<MemberType>('CONSUMER');
+  const [genDefaultPassword, setGenDefaultPassword] = useState('SunShare@123');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -145,6 +155,7 @@ export function ManagerMembersPage() {
       memberType,
       email: email.trim() || undefined,
       phone: phone.trim() || undefined,
+      temporaryPassword: memberDefaultPassword.trim() || undefined,
     });
     setCreatedCredential(res);
     setName('');
@@ -173,13 +184,67 @@ export function ManagerMembersPage() {
   const handleCsvRun = async (commit: boolean) => {
     if (!csvFile) return;
     setCsvLoading(true);
+    setBulkError(null);
     try {
       const preview = await api.importMembersCsv(csvFile, commit);
       setCsvPreview(preview);
       if (commit) await load();
+    } catch (err) {
+      setBulkError(err instanceof Error ? err.message : 'Failed to process CSV import.');
     } finally {
       setCsvLoading(false);
     }
+  };
+
+  const handleGeneratorRun = async (e: FormEvent) => {
+    e.preventDefault();
+    setCsvLoading(true);
+    setBulkError(null);
+    try {
+      const blocksList = genBlocksText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await api.bulkGenerateMembers({
+        blocksOrStreets: blocksList.length > 0 ? blocksList : undefined,
+        numberOfBlocks: blocksList.length === 0 ? Number(genNumBlocks) || 1 : undefined,
+        flatsPerBlock: Number(genFlatsPerBlock) || 1,
+        startingFlatNumber: Number(genStartingFlat) || 101,
+        defaultMemberType: genDefaultMemberType,
+        defaultPassword: genDefaultPassword.trim() || undefined,
+      });
+      setCsvPreview(res);
+      if (res.committed) await load();
+    } catch (err) {
+      setBulkError(err instanceof Error ? err.message : 'Failed to generate accounts.');
+    } finally {
+      setCsvLoading(false);
+    }
+  };
+
+  const downloadCredentialsCsv = () => {
+    if (!csvPreview) return;
+    const validRows = csvPreview.rows.filter((r) => r.valid);
+    const header = 'Block,Flat,MemberType,Username,LoginEmail,TemporaryPassword';
+    const lines = validRows.map((r) =>
+      [
+        r.blockNumber,
+        r.flatNumber,
+        r.memberType,
+        r.generatedUsername,
+        r.loginEmail,
+        r.temporaryPassword || '',
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(',')
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sunshare-credentials-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -359,6 +424,8 @@ export function ManagerMembersPage() {
               variant="secondary"
               size="sm"
               onClick={() => {
+                setBulkMode('CSV');
+                setBulkError(null);
                 setCsvPreview(null);
                 setCsvFile(null);
                 setCsvModal(true);
@@ -366,6 +433,19 @@ export function ManagerMembersPage() {
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               CSV Import
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setBulkMode('GENERATOR');
+                setBulkError(null);
+                setCsvPreview(null);
+                setCsvModal(true);
+              }}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Bulk Generate Flats
             </Button>
             <Button
               variant="solar"
@@ -631,6 +711,19 @@ export function ManagerMembersPage() {
                 />
               </div>
             </div>
+            <div>
+              <label htmlFor="mem-def-pw" className={labelClass}>
+                Default Password (min 6 chars, auto-generated if blank)
+              </label>
+              <input
+                id="mem-def-pw"
+                className={inputClass}
+                minLength={6}
+                value={memberDefaultPassword}
+                onChange={(e) => setMemberDefaultPassword(e.target.value)}
+                placeholder="SunShare@123"
+              />
+            </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setMemModal(false)}>Cancel</Button>
               <Button type="submit" variant="solar">Create Member</Button>
@@ -678,51 +771,182 @@ export function ManagerMembersPage() {
         </div>
       </Modal>
 
-      {/* CSV Import Modal */}
+      {/* Bulk Member Onboarding Modal (CSV Upload + Blocks/Flats Generator) */}
       <Modal
         open={csvModal}
-        title="Bulk CSV Member Import"
+        title="Bulk Member Onboarding"
         onClose={() => setCsvModal(false)}
         maxWidth="max-w-2xl"
       >
         <div className="space-y-4">
-          <p className="text-xs text-[var(--text-secondary)]">
-            Upload a CSV with columns: <code className="font-mono-num">Block,Flat Number,Member Type</code>{' '}
-            (<code>CONSUMER</code> or <code>PROSUMER</code>). Preview validates rows before committing.
-          </p>
-
-          <input
-            type="file"
-            accept=".csv"
-            onChange={(e) => {
-              setCsvFile(e.target.files?.[0] || null);
-              setCsvPreview(null);
-            }}
-            className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[var(--border-default)] file:text-xs file:font-medium file:bg-[var(--bg-subtle)]"
-          />
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              disabled={!csvFile || csvLoading}
-              onClick={() => handleCsvRun(false)}
+          <div className="inline-flex rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setBulkMode('CSV');
+                setBulkError(null);
+                setCsvPreview(null);
+              }}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                bulkMode === 'CSV'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)]'
+              }`}
             >
-              Preview CSV (`commit=false`)
-            </Button>
-            {csvPreview && !csvPreview.committed && csvPreview.validRows > 0 && (
-              <Button variant="solar" disabled={csvLoading} onClick={() => handleCsvRun(true)}>
-                Commit {csvPreview.validRows} Valid Row(s)
-              </Button>
-            )}
+              1. CSV Upload
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBulkMode('GENERATOR');
+                setBulkError(null);
+                setCsvPreview(null);
+              }}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                bulkMode === 'GENERATOR'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              2. Blocks &amp; Flats Generator
+            </button>
           </div>
+
+          {bulkError && <ErrorBanner message={bulkError} />}
+
+          {bulkMode === 'CSV' ? (
+            <>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Upload a CSV with columns:{' '}
+                <code className="font-mono-num">Block,Flat Number,Member Type[,Password]</code> or{' '}
+                <code className="font-mono-num">Block,Flat Number,Member Type,Login Email,Password</code>{' '}
+                (<code>CONSUMER</code> or <code>PROSUMER</code>). Preview validates rows before committing.
+              </p>
+
+              <input
+                type="file"
+                accept=".csv"
+                onChange={(e) => {
+                  setCsvFile(e.target.files?.[0] || null);
+                  setCsvPreview(null);
+                  setBulkError(null);
+                }}
+                className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[var(--border-default)] file:text-xs file:font-medium file:bg-[var(--bg-subtle)]"
+              />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={!csvFile || csvLoading}
+                  onClick={() => handleCsvRun(false)}
+                >
+                  Preview CSV
+                </Button>
+                {csvPreview && !csvPreview.committed && csvPreview.validRows > 0 && (
+                  <Button variant="solar" disabled={csvLoading} onClick={() => handleCsvRun(true)}>
+                    Commit {csvPreview.validRows} Valid Row(s)
+                  </Button>
+                )}
+              </div>
+            </>
+          ) : (
+            <form onSubmit={handleGeneratorRun} className="space-y-3">
+              <p className="text-xs text-[var(--text-secondary)]">
+                Automatically generate flat residences and login accounts formatted as{' '}
+                <code className="font-mono-num">h&lt;block&gt;&lt;flat&gt;@&lt;community&gt;.com</code> in both
+                TiDB and Firebase Auth.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Custom Blocks / Streets (optional, comma-separated)</label>
+                  <input
+                    className={inputClass}
+                    placeholder="e.g. A, B, C, D or North, South"
+                    value={genBlocksText}
+                    onChange={(e) => setGenBlocksText(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Number of Blocks (used if custom is empty)</label>
+                  <input
+                    className={inputClass}
+                    type="number"
+                    min={1}
+                    max={26}
+                    disabled={genBlocksText.trim().length > 0}
+                    value={genNumBlocks}
+                    onChange={(e) => setGenNumBlocks(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Flats per Block</label>
+                  <input
+                    className={inputClass}
+                    type="number"
+                    min={1}
+                    max={100}
+                    required
+                    value={genFlatsPerBlock}
+                    onChange={(e) => setGenFlatsPerBlock(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Starting Flat Number</label>
+                  <input
+                    className={inputClass}
+                    type="number"
+                    min={1}
+                    required
+                    value={genStartingFlat}
+                    onChange={(e) => setGenStartingFlat(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Default Member Type</label>
+                  <select
+                    value={genDefaultMemberType}
+                    onChange={(e) => setGenDefaultMemberType(e.target.value as MemberType)}
+                    className={inputClass}
+                  >
+                    <option value="CONSUMER">CONSUMER</option>
+                    <option value="PROSUMER">PROSUMER</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Default Password (min 6 chars, auto if blank)</label>
+                  <input
+                    className={inputClass}
+                    minLength={6}
+                    value={genDefaultPassword}
+                    onChange={(e) => setGenDefaultPassword(e.target.value)}
+                    placeholder="SunShare@123"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <Button type="submit" variant="solar" disabled={csvLoading}>
+                  {csvLoading ? 'Generating...' : 'Generate Accounts'}
+                </Button>
+              </div>
+            </form>
+          )}
 
           {csvPreview && (
             <div className="space-y-3">
-              <div className="text-xs font-mono-num flex flex-wrap gap-4 p-3 rounded-lg bg-[var(--bg-subtle)]">
-                <span>Total: {csvPreview.totalRows}</span>
-                <span className="text-[var(--accent-emerald)]">Valid: {csvPreview.validRows}</span>
-                <span className="text-[var(--status-danger)]">Invalid: {csvPreview.invalidRows}</span>
-                <span>Committed: {String(csvPreview.committed)}</span>
+              <div className="text-xs font-mono-num flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-[var(--bg-subtle)]">
+                <div className="flex flex-wrap gap-4">
+                  <span>Total: {csvPreview.totalRows}</span>
+                  <span className="text-[var(--accent-emerald)]">Valid: {csvPreview.validRows}</span>
+                  <span className="text-[var(--status-danger)]">Invalid: {csvPreview.invalidRows}</span>
+                  <span>Committed: {String(csvPreview.committed)}</span>
+                </div>
+                {csvPreview.committed && csvPreview.validRows > 0 && (
+                  <Button type="button" variant="secondary" onClick={downloadCredentialsCsv}>
+                    Download Credentials CSV
+                  </Button>
+                )}
               </div>
               <div className="max-h-60 overflow-y-auto border border-[var(--border-default)] rounded-lg">
                 <table className="w-full text-xs text-left">

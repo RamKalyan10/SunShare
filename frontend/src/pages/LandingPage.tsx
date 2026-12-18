@@ -11,17 +11,17 @@ import { RegisterCommunityModal } from '../components/RegisterCommunityModal';
 export function LandingPage() {
   const [stats, setStats] = useState<PublicStatsResponse | null>(null);
   const [communities, setCommunities] = useState<CommunityResponse[]>([]);
-  const [fromDemo, setFromDemo] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.getPublicStats(), api.getPublicCommunities()]).then(([s, c]) => {
-      if (!active) return;
-      setStats(s.data);
-      setCommunities(c.data);
-      setFromDemo(s.fromDemo || c.fromDemo);
-    });
+    Promise.all([api.getPublicStats(), api.getPublicCommunities()])
+      .then(([s, c]) => {
+        if (!active) return;
+        setStats(s);
+        setCommunities(c);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -30,12 +30,8 @@ export function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#101828]">
       <main className="flex-1">
-        <HeroSection
-          stats={stats}
-          fromDemo={fromDemo}
-          onGetStarted={() => setRegisterOpen(true)}
-        />
-        <EnergyIntelligenceSection stats={stats} fromDemo={fromDemo} />
+        <HeroSection stats={stats} onGetStarted={() => setRegisterOpen(true)} />
+        <EnergyIntelligenceSection stats={stats} />
         <EditorialCapabilitiesSection />
         <HowItWorksTimeline />
         <OpportunitiesAndCommunities

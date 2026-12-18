@@ -4,6 +4,7 @@ import type {
   AnomalyResponse,
   AnomalyStatus,
   ApiErrorResponse,
+  BulkGenerateMembersRequest,
   CommunityInsightResponse,
   CommunityPostRequest,
   CommunityPostResponse,
@@ -17,7 +18,10 @@ import type {
   CreateMemberRequest,
   CsvImportPreviewResponse,
   EmissionReportResponse,
+  FlatOption,
+  ForecastResponse,
   ForgotPasswordRequest,
+  GroupInstallationRequest,
   InstallationRequest,
   InstallationResponse,
   InstallationReviewRequest,
@@ -40,7 +44,6 @@ import type {
   ResetPasswordRequest,
   UserProfileResponse,
 } from '../types/api';
-import { demoStore } from './demoStore';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
@@ -57,19 +60,16 @@ export class ApiError extends Error {
 }
 
 type TokenGetter = () => Promise<string | null>;
-type DemoStateGetter = () => { isDemo: boolean; currentUser: UserProfileResponse | null };
 
 let tokenGetter: TokenGetter = async () => null;
-let demoGetter: DemoStateGetter = () => ({ isDemo: false, currentUser: null });
 
-export function configureApiClient(getToken: TokenGetter, getDemoState: DemoStateGetter) {
+export function configureApiClient(getToken: TokenGetter) {
   tokenGetter = getToken;
-  demoGetter = getDemoState;
 }
 
 const http = axios.create({
   baseURL: API_BASE,
-  timeout: 15000,
+  timeout: 30000,
 });
 
 http.interceptors.request.use(async (config) => {
@@ -100,18 +100,14 @@ function toApiError(err: unknown): ApiError {
     const message =
       data?.message ||
       fallbackByStatus[status] ||
-      (status === 0 ? 'Backend server unreachable' : `Request failed (${status})`);
+      (axErr.code === 'ECONNABORTED'
+        ? 'Request timed out while waiting for the server. Please refresh to check if the operation completed.'
+        : status === 0
+          ? 'Backend server unreachable'
+          : `Request failed (${status})`);
     return new ApiError(message, status, data?.fieldErrors);
   }
   return new ApiError(err instanceof Error ? err.message : 'Unexpected error', 500);
-}
-
-function requireDemoUser(): UserProfileResponse {
-  const { currentUser } = demoGetter();
-  if (!currentUser) {
-    throw new ApiError('No active demo session', 401);
-  }
-  return currentUser;
 }
 
 async function call<T>(fn: () => Promise<T>): Promise<T> {
@@ -124,57 +120,35 @@ async function call<T>(fn: () => Promise<T>): Promise<T> {
 
 export const api = {
   // Public
-  async getPublicStats(): Promise<{ data: PublicStatsResponse; fromDemo: boolean }> {
-    if (demoGetter().isDemo) {
-      return { data: demoStore.getPublicStats(), fromDemo: true };
-    }
-    try {
+  async getPublicStats(): Promise<PublicStatsResponse> {
+    return call(async () => {
       const { data } = await http.get<PublicStatsResponse>('/api/public/stats', {
         skipAuth: true,
       } as object);
-      return { data, fromDemo: false };
-    } catch {
-      return { data: demoStore.getPublicStats(), fromDemo: true };
-    }
+      return data;
+    });
   },
 
-  async getPublicCommunities(): Promise<{ data: CommunityResponse[]; fromDemo: boolean }> {
-    if (demoGetter().isDemo) {
-      return { data: demoStore.getPublicCommunities(), fromDemo: true };
-    }
-    try {
+  async getPublicCommunities(): Promise<CommunityResponse[]> {
+    return call(async () => {
       const { data } = await http.get<CommunityResponse[]>('/api/public/communities', {
         skipAuth: true,
       } as object);
-      return { data, fromDemo: false };
-    } catch {
-      return { data: demoStore.getPublicCommunities(), fromDemo: true };
-    }
+      return data;
+    });
   },
 
   async registerCommunity(body: CommunityRegistrationRequest): Promise<CommunityResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.registerCommunity(body);
-    }
-    try {
+    return call(async () => {
       const { data } = await http.post<CommunityResponse>('/api/platform/communities', body, {
         skipAuth: true,
       } as object);
       return data;
-    } catch (err) {
-      const apiErr = toApiError(err);
-      if (apiErr.status === 0) {
-        return demoStore.registerCommunity(body);
-      }
-      throw apiErr;
-    }
+    });
   },
 
   // Auth
   async forgotPassword(body: ForgotPasswordRequest): Promise<{ message: string }> {
-    if (demoGetter().isDemo) {
-      return { message: 'Password reset request sent to your Community Manager' };
-    }
     return call(async () => {
       const { data } = await http.post<{ message: string }>('/api/auth/forgot-password', body, {
         skipAuth: true,
@@ -184,33 +158,22 @@ export const api = {
   },
 
   async getMe(): Promise<UserProfileResponse> {
-    if (demoGetter().isDemo) return requireDemoUser();
     return call(async () => (await http.get<UserProfileResponse>('/api/auth/me')).data);
   },
 
   async markPasswordChanged(): Promise<{ message: string }> {
-    if (demoGetter().isDemo) {
-      demoStore.markPasswordChanged(requireDemoUser().id);
-      return { message: 'Password change recorded' };
-    }
     return call(
       async () => (await http.post<{ message: string }>('/api/auth/mark-password-changed')).data
     );
   },
 
   async completeProfile(body: CompleteProfileRequest): Promise<UserProfileResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.completeProfile(requireDemoUser().id, body);
-    }
     return call(
       async () => (await http.post<UserProfileResponse>('/api/auth/complete-profile', body)).data
     );
   },
 
   async resetPassword(body: ResetPasswordRequest): Promise<{ message: string }> {
-    if (demoGetter().isDemo) {
-      return { message: 'Password reset successfully' };
-    }
     return call(
       async () => (await http.post<{ message: string }>('/api/auth/reset-password', body)).data
     );
@@ -222,9 +185,6 @@ export const api = {
     page = 0,
     size = 20
   ): Promise<PageResponse<CommunityResponse>> {
-    if (demoGetter().isDemo) {
-      return demoStore.getPlatformCommunities(status, page, size);
-    }
     return call(
       async () =>
         (
@@ -236,14 +196,12 @@ export const api = {
   },
 
   async approveCommunity(id: number): Promise<CommunityResponse> {
-    if (demoGetter().isDemo) return demoStore.approveCommunity(id);
     return call(
       async () => (await http.patch<CommunityResponse>(`/api/platform/communities/${id}/approve`)).data
     );
   },
 
   async updateCommunityStatus(id: number, status: CommunityStatus): Promise<CommunityResponse> {
-    if (demoGetter().isDemo) return demoStore.updateCommunityStatus(id, status);
     return call(
       async () =>
         (
@@ -258,7 +216,6 @@ export const api = {
     communityId: number,
     body: CreateManagerRequest
   ): Promise<MemberResponse> {
-    if (demoGetter().isDemo) return demoStore.createCommunityManager(communityId, body);
     return call(
       async () =>
         (
@@ -269,21 +226,14 @@ export const api = {
 
   // Community Manager
   async getCommunityProfile(): Promise<CommunityResponse> {
-    if (demoGetter().isDemo) return demoStore.getCommunityProfile(requireDemoUser().communityId || 1);
     return call(async () => (await http.get<CommunityResponse>('/api/community/profile')).data);
   },
 
   async updateCommunityProfile(body: CommunityUpdateRequest): Promise<CommunityResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.updateCommunityProfile(requireDemoUser().communityId || 1, body);
-    }
     return call(async () => (await http.put<CommunityResponse>('/api/community/profile', body)).data);
   },
 
   async getResidences(page = 0, size = 20): Promise<PageResponse<ResidenceResponse>> {
-    if (demoGetter().isDemo) {
-      return demoStore.getResidences(requireDemoUser().communityId || 1, page, size);
-    }
     return call(
       async () =>
         (
@@ -295,18 +245,12 @@ export const api = {
   },
 
   async createResidence(body: ResidenceRequest): Promise<ResidenceResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.createResidence(requireDemoUser().communityId || 1, body);
-    }
     return call(
       async () => (await http.post<ResidenceResponse>('/api/community/residences', body)).data
     );
   },
 
   async getMembers(page = 0, size = 20): Promise<PageResponse<MemberResponse>> {
-    if (demoGetter().isDemo) {
-      return demoStore.getMembers(requireDemoUser().communityId || 1, page, size);
-    }
     return call(
       async () =>
         (
@@ -318,18 +262,12 @@ export const api = {
   },
 
   async createMember(body: CreateMemberRequest): Promise<MemberResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.createMember(requireDemoUser().communityId || 1, body);
-    }
     return call(
       async () => (await http.post<MemberResponse>('/api/community/members', body)).data
     );
   },
 
   async importMembersCsv(file: File, commit: boolean): Promise<CsvImportPreviewResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.importMembersCsv(requireDemoUser().communityId || 1, file, commit);
-    }
     const form = new FormData();
     form.append('file', file);
     return call(
@@ -337,13 +275,24 @@ export const api = {
         (
           await http.post<CsvImportPreviewResponse>('/api/community/members/import', form, {
             params: { commit },
+            timeout: 120000,
+          })
+        ).data
+    );
+  },
+
+  async bulkGenerateMembers(body: BulkGenerateMembersRequest): Promise<CsvImportPreviewResponse> {
+    return call(
+      async () =>
+        (
+          await http.post<CsvImportPreviewResponse>('/api/community/members/bulk-generate', body, {
+            timeout: 120000,
           })
         ).data
     );
   },
 
   async resetMemberPassword(id: number): Promise<MemberResponse> {
-    if (demoGetter().isDemo) return demoStore.resetMemberPassword(id);
     return call(
       async () =>
         (await http.patch<MemberResponse>(`/api/community/members/${id}/reset-password`)).data
@@ -351,7 +300,6 @@ export const api = {
   },
 
   async updateMemberStatus(id: number, status: AccountStatus): Promise<MemberResponse> {
-    if (demoGetter().isDemo) return demoStore.updateMemberStatus(id, status);
     return call(
       async () =>
         (
@@ -364,9 +312,18 @@ export const api = {
 
   // Installations
   async createInstallation(body: InstallationRequest): Promise<InstallationResponse> {
-    if (demoGetter().isDemo) return demoStore.createInstallation(requireDemoUser(), body);
     return call(
       async () => (await http.post<InstallationResponse>('/api/installations', body)).data
+    );
+  },
+
+  async getCommunityFlats(): Promise<FlatOption[]> {
+    return call(async () => (await http.get<FlatOption[]>('/api/installations/community-flats')).data);
+  },
+
+  async createGroupInstallation(body: GroupInstallationRequest): Promise<InstallationResponse[]> {
+    return call(
+      async () => (await http.post<InstallationResponse[]>('/api/installations/group', body)).data
     );
   },
 
@@ -375,10 +332,6 @@ export const api = {
     page = 0,
     size = 20
   ): Promise<PageResponse<InstallationResponse>> {
-    if (demoGetter().isDemo) {
-      const u = requireDemoUser();
-      return demoStore.getInstallations(u.role, u.communityId || 1, status, page, size);
-    }
     return call(
       async () =>
         (
@@ -390,22 +343,12 @@ export const api = {
   },
 
   async getMyInstallations(): Promise<InstallationResponse[]> {
-    if (demoGetter().isDemo) return demoStore.getMyInstallations(requireDemoUser().id);
     return call(
       async () => (await http.get<InstallationResponse[]>('/api/installations/my-installations')).data
     );
   },
 
   async getInstallation(id: number): Promise<InstallationResponse> {
-    if (demoGetter().isDemo) {
-      const u = requireDemoUser();
-      const page = demoStore.getInstallations(u.role, u.communityId || 1, undefined, 0, 100);
-      const found =
-        page.content.find((i) => i.id === id) ||
-        demoStore.getMyInstallations(u.id).find((i) => i.id === id);
-      if (!found) throw new ApiError('Installation not found', 404);
-      return found;
-    }
     return call(async () => (await http.get<InstallationResponse>(`/api/installations/${id}`)).data);
   },
 
@@ -413,7 +356,6 @@ export const api = {
     id: number,
     body: InstallationReviewRequest
   ): Promise<InstallationResponse> {
-    if (demoGetter().isDemo) return demoStore.reviewInstallation(id, body);
     return call(
       async () =>
         (await http.patch<InstallationResponse>(`/api/installations/${id}/review`, body)).data
@@ -425,9 +367,6 @@ export const api = {
     body: ProductionReadingRequest,
     file?: File | null
   ): Promise<ReadingResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.submitProductionReading(requireDemoUser(), body, file);
-    }
     const form = new FormData();
     form.append('reading', new Blob([JSON.stringify(body)], { type: 'application/json' }));
     if (file) form.append('file', file);
@@ -440,9 +379,6 @@ export const api = {
     body: ConsumptionReadingRequest,
     file?: File | null
   ): Promise<ReadingResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.submitConsumptionReading(requireDemoUser(), body, file);
-    }
     const form = new FormData();
     form.append('reading', new Blob([JSON.stringify(body)], { type: 'application/json' }));
     if (file) form.append('file', file);
@@ -452,9 +388,6 @@ export const api = {
   },
 
   async getMyReadings(page = 0, size = 20): Promise<PageResponse<ReadingResponse>> {
-    if (demoGetter().isDemo) {
-      return demoStore.getMyReadings(requireDemoUser().residenceId || 1, page, size);
-    }
     return call(
       async () =>
         (
@@ -466,9 +399,6 @@ export const api = {
   },
 
   async getPendingReadings(page = 0, size = 20): Promise<PageResponse<ReadingResponse>> {
-    if (demoGetter().isDemo) {
-      return demoStore.getPendingReadings(requireDemoUser().communityId || 1, page, size);
-    }
     return call(
       async () =>
         (
@@ -484,9 +414,6 @@ export const api = {
     page = 0,
     size = 20
   ): Promise<PageResponse<ReadingResponse>> {
-    if (demoGetter().isDemo) {
-      return demoStore.getCommunityReadings(requireDemoUser().communityId || 1, status, page, size);
-    }
     return call(
       async () =>
         (
@@ -498,25 +425,16 @@ export const api = {
   },
 
   async getReading(id: number): Promise<ReadingResponse> {
-    if (demoGetter().isDemo) {
-      const u = requireDemoUser();
-      const all = demoStore.getCommunityReadings(u.communityId || 1, undefined, 0, 200).content;
-      const found = all.find((r) => r.id === id);
-      if (!found) throw new ApiError('Reading not found', 404);
-      return found;
-    }
     return call(async () => (await http.get<ReadingResponse>(`/api/readings/${id}`)).data);
   },
 
   async reviewReading(id: number, body: ReadingReviewRequest): Promise<ReadingResponse> {
-    if (demoGetter().isDemo) return demoStore.reviewReading(id, requireDemoUser(), body);
     return call(
       async () => (await http.patch<ReadingResponse>(`/api/readings/${id}/review`, body)).data
     );
   },
 
   async getReadingHistory(id: number): Promise<ReadingReviewResponse[]> {
-    if (demoGetter().isDemo) return demoStore.getReadingHistory(id);
     return call(
       async () => (await http.get<ReadingReviewResponse[]>(`/api/readings/${id}/history`)).data
     );
@@ -527,7 +445,6 @@ export const api = {
     page = 0,
     size = 20
   ): Promise<PageResponse<AnomalyResponse>> {
-    if (demoGetter().isDemo) return demoStore.getAnomalies(status, page, size);
     return call(
       async () =>
         (
@@ -539,7 +456,6 @@ export const api = {
   },
 
   async updateAnomalyStatus(id: number, status: AnomalyStatus): Promise<AnomalyResponse> {
-    if (demoGetter().isDemo) return demoStore.updateAnomalyStatus(id, status);
     return call(
       async () =>
         (
@@ -552,16 +468,12 @@ export const api = {
 
   // Insights, Posts, Reports, Notifications
   async getPersonalInsights(): Promise<PersonalInsightResponse> {
-    if (demoGetter().isDemo) return demoStore.getPersonalInsights(requireDemoUser());
     return call(
       async () => (await http.get<PersonalInsightResponse>('/api/insights/personal')).data
     );
   },
 
   async getCommunityInsights(from?: string, to?: string): Promise<CommunityInsightResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.getCommunityInsights(requireDemoUser().communityId || 1, from, to);
-    }
     return call(
       async () =>
         (
@@ -573,9 +485,6 @@ export const api = {
   },
 
   async getMonthlyTrends(from?: string, to?: string): Promise<MonthlyTrendPoint[]> {
-    if (demoGetter().isDemo) {
-      return demoStore.getMonthlyTrends(requireDemoUser().communityId || 1, from, to);
-    }
     return call(
       async () =>
         (
@@ -587,11 +496,41 @@ export const api = {
   },
 
   async getInstallationInsights(): Promise<InstallationSummaryPoint[]> {
-    if (demoGetter().isDemo) {
-      return demoStore.getInstallationSummaries(requireDemoUser().communityId || 1);
-    }
     return call(
       async () => (await http.get<InstallationSummaryPoint[]>('/api/insights/installations')).data
+    );
+  },
+
+  async getPersonalForecast(months = 6): Promise<ForecastResponse> {
+    return call(
+      async () =>
+        (
+          await http.get<ForecastResponse>('/api/insights/forecast/personal', {
+            params: { months },
+          })
+        ).data
+    );
+  },
+
+  async getCommunityForecast(months = 6): Promise<ForecastResponse> {
+    return call(
+      async () =>
+        (
+          await http.get<ForecastResponse>('/api/insights/forecast/community', {
+            params: { months },
+          })
+        ).data
+    );
+  },
+
+  async getPlatformForecast(months = 6): Promise<ForecastResponse> {
+    return call(
+      async () =>
+        (
+          await http.get<ForecastResponse>('/api/insights/forecast/platform', {
+            params: { months },
+          })
+        ).data
     );
   },
 
@@ -600,10 +539,6 @@ export const api = {
     page = 0,
     size = 20
   ): Promise<PageResponse<CommunityPostResponse>> {
-    if (demoGetter().isDemo) {
-      const u = requireDemoUser();
-      return demoStore.getCommunityPosts(u.role, u.communityId || 1, status, page, size);
-    }
     return call(
       async () =>
         (
@@ -615,14 +550,12 @@ export const api = {
   },
 
   async createCommunityPost(body: CommunityPostRequest): Promise<CommunityPostResponse> {
-    if (demoGetter().isDemo) return demoStore.createCommunityPost(requireDemoUser(), body);
     return call(
       async () => (await http.post<CommunityPostResponse>('/api/community-posts', body)).data
     );
   },
 
   async moderateCommunityPost(id: number, status: PostStatus): Promise<CommunityPostResponse> {
-    if (demoGetter().isDemo) return demoStore.moderatePost(id, status);
     return call(
       async () =>
         (
@@ -634,9 +567,6 @@ export const api = {
   },
 
   async getEmissionReport(from?: string, to?: string): Promise<EmissionReportResponse> {
-    if (demoGetter().isDemo) {
-      return demoStore.getEmissionReport(requireDemoUser().communityId || 1, from, to);
-    }
     return call(
       async () =>
         (
@@ -648,25 +578,13 @@ export const api = {
   },
 
   async downloadEmissionReport(format: 'csv' | 'pdf', from?: string, to?: string): Promise<void> {
-    let blob: Blob;
-    if (demoGetter().isDemo) {
-      const u = requireDemoUser();
-      if (format === 'pdf') {
-        throw new ApiError(
-          'PDF export is generated by the Spring Boot backend. Use CSV in Demo Preview Mode, or connect the live backend.',
-          400
-        );
-      }
-      blob = demoStore.exportEmissionCsv(u.communityId || 1, from, to);
-    } else {
-      blob = await call(async () => {
-        const res = await http.get<Blob>('/api/reports/energy/export', {
-          params: { format, from: from || undefined, to: to || undefined },
-          responseType: 'blob',
-        });
-        return res.data;
+    const blob = await call(async () => {
+      const res = await http.get<Blob>('/api/reports/energy/export', {
+        params: { format, from: from || undefined, to: to || undefined },
+        responseType: 'blob',
       });
-    }
+      return res.data;
+    });
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -679,7 +597,6 @@ export const api = {
   },
 
   async getNotifications(page = 0, size = 20): Promise<PageResponse<NotificationResponse>> {
-    if (demoGetter().isDemo) return demoStore.getNotifications(page, size);
     return call(
       async () =>
         (
@@ -691,7 +608,6 @@ export const api = {
   },
 
   async getUnreadNotificationCount(): Promise<number> {
-    if (demoGetter().isDemo) return demoStore.getUnreadCount();
     return call(
       async () =>
         (await http.get<{ unreadCount: number }>('/api/notifications/unread-count')).data.unreadCount
@@ -699,10 +615,6 @@ export const api = {
   },
 
   async markNotificationRead(id: number): Promise<void> {
-    if (demoGetter().isDemo) {
-      demoStore.markNotificationRead(id);
-      return;
-    }
     await call(async () => {
       await http.patch(`/api/notifications/${id}/read`);
     });

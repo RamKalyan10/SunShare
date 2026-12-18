@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { History, Paperclip, Plus, RotateCcw } from 'lucide-react';
+import { History, Lock, Paperclip, Plus, RotateCcw, Sun, Zap } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -26,9 +26,10 @@ import {
 } from '../../components/ui';
 
 export function MemberReadingsPage() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const [readings, setReadings] = useState<ReadingResponse[]>([]);
+  const [typeTab, setTypeTab] = useState<'CONSUMPTION' | 'PRODUCTION' | 'ALL'>('CONSUMPTION');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
@@ -61,18 +62,23 @@ export function MemberReadingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [rPage, myInst] = await Promise.all([
-        api.getMyReadings(page, 20),
-        api.getMyInstallations(),
+      await Promise.all([
+        (async () => {
+          const [rPage, myInst] = await Promise.all([
+            api.getMyReadings(page, 100),
+            api.getMyInstallations(),
+          ]);
+          setReadings(rPage.content);
+          setTotalPages(rPage.totalPages);
+          setTotalElements(rPage.totalElements);
+          const approved = myInst.filter((i) => i.status === 'APPROVED');
+          setInstallations(approved);
+          if (approved.length > 0) {
+            setInstallationId((prev) => prev || String(approved[0].id));
+          }
+        })(),
+        refreshProfile().catch(() => {}),
       ]);
-      setReadings(rPage.content);
-      setTotalPages(rPage.totalPages);
-      setTotalElements(rPage.totalElements);
-      const approved = myInst.filter((i) => i.status === 'APPROVED');
-      setInstallations(approved);
-      if (approved.length > 0) {
-        setInstallationId((prev) => prev || String(approved[0].id));
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load readings');
     } finally {
@@ -181,6 +187,49 @@ export function MemberReadingsPage() {
         <ErrorBanner message="Your account is not assigned to a residence yet. Contact your Community Manager." />
       )}
 
+      {/* Separated Classification Tabs: Consumptions vs Productions */}
+      {!loading && !error && readings.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setTypeTab('CONSUMPTION')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                typeTab === 'CONSUMPTION'
+                  ? 'bg-[#0754C8] text-white shadow-xs'
+                  : 'text-[#64748B] hover:bg-[#EAF3FF]'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              Consumptions ({readings.filter((r) => r.readingType === 'CONSUMPTION').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeTab('PRODUCTION')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                typeTab === 'PRODUCTION'
+                  ? 'bg-[#16A34A] text-white shadow-xs'
+                  : 'text-[#64748B] hover:bg-[#F0FDF4]'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              Productions ({readings.filter((r) => r.readingType === 'PRODUCTION').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeTab('ALL')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                typeTab === 'ALL'
+                  ? 'bg-[#082C65] text-white shadow-xs'
+                  : 'text-[#64748B] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              All ({readings.length})
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <SkeletonRows rows={5} />
       ) : error ? (
@@ -191,6 +240,24 @@ export function MemberReadingsPage() {
           description="Submit your first consumption or rooftop solar production reading to track energy balance."
         />
       ) : (
+        (() => {
+          const visibleReadings =
+            typeTab === 'ALL'
+              ? readings
+              : readings.filter((r) => r.readingType === typeTab);
+          if (visibleReadings.length === 0) {
+            return (
+              <EmptyState
+                title={`No ${typeTab.toLowerCase()} readings found`}
+                description={
+                  typeTab === 'PRODUCTION'
+                    ? 'Production readings appear here once your installation is approved and you submit solar generation.'
+                    : 'Submit your first consumption reading to track grid electricity usage.'
+                }
+              />
+            );
+          }
+          return (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -206,11 +273,24 @@ export function MemberReadingsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-default)]">
-                {readings.map((r) => (
+                {visibleReadings.map((r) => (
                   <tr key={r.id} className="hover:bg-[var(--bg-canvas)]">
                     <td className="py-3.5 px-4">
-                      <p className="font-medium text-[var(--text-primary)]">{r.readingType}</p>
-                      <p className="text-xs font-mono-num text-[var(--text-muted)]">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          r.readingType === 'PRODUCTION'
+                            ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#BBF7D0]'
+                            : 'bg-[#EAF3FF] text-[#0754C8] border border-[#BFDBFE]'
+                        }`}
+                      >
+                        {r.readingType === 'PRODUCTION' ? (
+                          <Sun className="w-3 h-3" />
+                        ) : (
+                          <Zap className="w-3 h-3" />
+                        )}
+                        {r.readingType}
+                      </span>
+                      <p className="mt-1 text-xs font-mono-num text-[var(--text-muted)]">
                         {r.meterIdentifier}
                       </p>
                     </td>
@@ -274,6 +354,8 @@ export function MemberReadingsPage() {
             />
           </div>
         </Card>
+          );
+        })()
       )}
 
       {/* Submit Reading Modal */}
@@ -286,27 +368,67 @@ export function MemberReadingsPage() {
         <form onSubmit={handleSubmitReading} className="space-y-4">
           {submitError && <ErrorBanner message={submitError} />}
 
-          <div>
-            <span className={labelClass}>Reading Type</span>
-            <div className="grid grid-cols-2 gap-2">
-              {(['CONSUMPTION', 'PRODUCTION'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    setReadingType(t);
-                    setSourceType(t === 'PRODUCTION' ? 'SOLAR_INVERTER' : 'GRID_METER');
-                  }}
-                  className={`h-9 rounded-lg text-xs font-medium border cursor-pointer ${
-                    readingType === t
-                      ? 'bg-[var(--bg-inverse)] text-white border-[var(--bg-inverse)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)]'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
+          <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#082C65]">
+                Reading Type *
+              </span>
+              <span
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                  readingType === 'CONSUMPTION'
+                    ? 'bg-[#EAF3FF] text-[#0754C8]'
+                    : 'bg-[#F0FDF4] text-[#16A34A]'
+                }`}
+              >
+                Selected: {readingType}
+              </span>
             </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(['CONSUMPTION', 'PRODUCTION'] as const).map((t) => {
+                const isProdLocked =
+                  t === 'PRODUCTION' && (user?.memberType !== 'PROSUMER' || installations.length === 0);
+                const isSelected = readingType === t;
+                const activeCls =
+                  t === 'CONSUMPTION'
+                    ? 'bg-[#0754C8] text-white border-[#0754C8] shadow-sm ring-2 ring-[#0754C8]/25'
+                    : 'bg-[#16A34A] text-white border-[#16A34A] shadow-sm ring-2 ring-[#16A34A]/25';
+
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    disabled={isProdLocked}
+                    onClick={() => {
+                      if (isProdLocked) return;
+                      setReadingType(t);
+                      setSourceType(t === 'PRODUCTION' ? 'SOLAR_INVERTER' : 'GRID_METER');
+                    }}
+                    className={`h-11 px-3 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-2 transition-all ${
+                      isProdLocked
+                        ? 'bg-[#F1F5F9] text-[#94A3B8] border-[#E2E8F0] cursor-not-allowed opacity-75'
+                        : isSelected
+                          ? `${activeCls} cursor-pointer`
+                          : 'bg-white text-[#101828] border-[#CBD5E1] hover:bg-[#EAF3FF] cursor-pointer'
+                    }`}
+                  >
+                    {t === 'CONSUMPTION' ? (
+                      <Zap className="w-4 h-4" />
+                    ) : isProdLocked ? (
+                      <Lock className="w-3.5 h-3.5" />
+                    ) : (
+                      <Sun className="w-4 h-4" />
+                    )}
+                    <span>{t}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {(user?.memberType !== 'PROSUMER' || installations.length === 0) && (
+              <p className="text-[11px] text-[#64748B]">
+                <strong>Production</strong> readings unlock only after your account is converted to{' '}
+                <strong>PROSUMER</strong> (when your installation is approved by your Community Admin).
+              </p>
+            )}
           </div>
 
           {readingType === 'PRODUCTION' && (

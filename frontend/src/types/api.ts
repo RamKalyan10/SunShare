@@ -199,6 +199,7 @@ export interface CreateMemberRequest {
   memberType: MemberType;
   email?: string;
   phone?: string;
+  temporaryPassword?: string;
 }
 
 export interface CsvImportRowResult {
@@ -221,6 +222,15 @@ export interface CsvImportPreviewResponse {
   rows: CsvImportRowResult[];
 }
 
+export interface BulkGenerateMembersRequest {
+  blocksOrStreets?: string[];
+  numberOfBlocks?: number;
+  flatsPerBlock: number;
+  startingFlatNumber?: number;
+  defaultMemberType: MemberType;
+  defaultPassword?: string;
+}
+
 export interface InstallationRequest {
   installationName: string;
   installationType: InstallationType;
@@ -229,6 +239,22 @@ export interface InstallationRequest {
   commissionedOn?: string;
   inverterBrand?: string;
   inverterModel?: string;
+}
+
+export interface FlatOption {
+  id: number;
+  blockNumber: string;
+  flatNumber: string;
+}
+
+export interface GroupInstallationRequest {
+  installationName: string;
+  totalCapacityKw: number;
+  location?: string;
+  commissionedOn?: string;
+  inverterBrand?: string;
+  inverterModel?: string;
+  residenceIds: number[];
 }
 
 export interface InstallationResponse {
@@ -370,6 +396,20 @@ export interface MonthlyTrendPoint {
   month: string;
   generationKwh: number;
   consumptionKwh: number;
+}
+
+export interface ForecastPoint {
+  month: string;
+  predictedGenerationKwh: number;
+  predictedConsumptionKwh: number;
+  estimatedNetBalanceKwh: number;
+}
+
+export interface ForecastResponse {
+  scope: string;
+  method: string;
+  disclaimer: string;
+  forecasts: ForecastPoint[];
 }
 
 export interface InstallationSummaryPoint {

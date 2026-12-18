@@ -7,10 +7,8 @@ import { SegmentedDonutChart } from '../infographics/SegmentedDonutChart';
 
 export function EnergyIntelligenceSection({
   stats,
-  fromDemo,
 }: {
   stats: PublicStatsResponse | null;
-  fromDemo: boolean;
 }) {
   const shouldReduceMotion = useReducedMotion();
 
@@ -39,12 +37,6 @@ export function EnergyIntelligenceSection({
             Verified totals across participating solar neighborhoods
           </h2>
         </div>
-
-        {fromDemo && (
-          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#EAF3FF] text-[#082C65] border border-[#38BDF8]/40">
-            Demonstration Data (Backend on :8080 offline)
-          </span>
-        )}
       </motion.div>
 
       {/* Asymmetrical Bento Composition */}

@@ -10,11 +10,9 @@ import { AnimatedNumber } from '../infographics/AnimatedNumber';
 
 export function HeroSection({
   stats,
-  fromDemo,
   onGetStarted,
 }: {
   stats: PublicStatsResponse | null;
-  fromDemo: boolean;
   onGetStarted: () => void;
 }) {
   const { user } = useAuth();
@@ -74,16 +72,18 @@ export function HeroSection({
             <div className="hidden md:flex items-center gap-2.5">
               <Link to={user ? '/app' : '/login'}>
                 <Button
-                  variant="ghost"
+                  variant={user ? 'lime' : 'ghost'}
                   size="sm"
-                  className="!text-white hover:!bg-white/15"
+                  className={user ? '' : '!text-white hover:!bg-white/15'}
                 >
                   {user ? 'Dashboard' : 'Sign In'}
                 </Button>
               </Link>
-              <Button variant="lime" size="sm" onClick={onGetStarted}>
-                Get Started
-              </Button>
+              {!user && (
+                <Button variant="lime" size="sm" onClick={onGetStarted}>
+                  Get Started
+                </Button>
+              )}
             </div>
 
             <button
@@ -105,24 +105,26 @@ export function HeroSection({
                 <a href="#community" onClick={() => setMobileMenuOpen(false)}>Community</a>
                 <a href="#about" onClick={() => setMobileMenuOpen(false)}>About</a>
               </div>
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
+              <div className={`grid gap-2 pt-2 border-t border-white/15 ${user ? 'grid-cols-1' : 'grid-cols-2'}`}>
                 <Link to={user ? '/app' : '/login'} onClick={() => setMobileMenuOpen(false)}>
                   <Button
-                    variant="secondary"
-                    className="w-full !bg-white/10 !text-white !border-white/25"
+                    variant={user ? 'lime' : 'secondary'}
+                    className={user ? 'w-full' : 'w-full !bg-white/10 !text-white !border-white/25'}
                   >
                     {user ? 'Dashboard' : 'Sign In'}
                   </Button>
                 </Link>
-                <Button
-                  variant="lime"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onGetStarted();
-                  }}
-                >
-                  Get Started
-                </Button>
+                {!user && (
+                  <Button
+                    variant="lime"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onGetStarted();
+                    }}
+                  >
+                    Get Started
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -139,11 +141,6 @@ export function HeroSection({
             >
               <span className="w-2 h-2 rounded-full bg-[#C9F75D]" />
               <span>Community Renewable Energy Exchange</span>
-              {fromDemo && (
-                <span className="ml-1 px-2 py-0.5 rounded bg-white/15 text-white/90 text-[11px]">
-                  Preview Data
-                </span>
-              )}
             </motion.div>
 
             <motion.h1
@@ -175,10 +172,19 @@ export function HeroSection({
               transition={{ duration: 0.45, delay: 0.24 }}
               className="flex flex-wrap items-center gap-3"
             >
-              <Button variant="lime" size="lg" onClick={onGetStarted}>
-                Get Started
-                <ArrowRight className="w-4 h-4" />
-              </Button>
+              {user ? (
+                <Link to="/app">
+                  <Button variant="lime" size="lg">
+                    Open Dashboard
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+              ) : (
+                <Button variant="lime" size="lg" onClick={onGetStarted}>
+                  Get Started
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              )}
               <a href="#overview">
                 <Button
                   variant="secondary"

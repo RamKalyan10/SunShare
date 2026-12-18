@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Eye, Plus, Search, Sun } from 'lucide-react';
+import { Eye, Plus, RefreshCw, Search, Sun, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { GroupInstallationModal } from '../../components/GroupInstallationModal';
 import type {
   InstallationRequest,
   InstallationResponse,
@@ -24,7 +25,7 @@ import {
 } from '../../components/ui';
 
 export function MemberInstallationsPage() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const [mine, setMine] = useState<InstallationResponse[]>([]);
   const [explorer, setExplorer] = useState<InstallationResponse[]>([]);
@@ -36,6 +37,7 @@ export function MemberInstallationsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [open, setOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
   const [form, setForm] = useState<InstallationRequest>({
     installationName: '',
     installationType: 'ROOFTOP_SOLAR',
@@ -74,6 +76,15 @@ export function MemberInstallationsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      refreshProfile().catch(() => {});
+      load();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [load, refreshProfile]);
 
   const filteredExplorer = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -143,11 +154,48 @@ export function MemberInstallationsPage() {
             meter.
           </p>
         </div>
-        <Button variant="lime" onClick={() => setOpen(true)}>
-          <Plus className="w-4 h-4" />
-          Register Installation
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              refreshProfile().catch(() => {});
+              load();
+            }}
+            disabled={loading}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setGroupOpen(true)}>
+            <Users className="w-4 h-4" />
+            Group Installation
+          </Button>
+          <Button variant="lime" onClick={() => setOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Register Installation
+          </Button>
+        </div>
       </div>
+
+      {user?.memberType === 'CONSUMER' && (
+        <div className="p-4 rounded-2xl bg-[#EAF3FF] border border-[#BFDBFE] flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-[#082C65]">
+              Upgrade from Consumer to Prosumer
+            </p>
+            <p className="text-xs text-[#082C65]/80">
+              Add your solar installation below. It will be sent to your Community Admin for
+              verification — once approved, your account converts to <strong>Prosumer</strong> and
+              production meter readings unlock.
+            </p>
+          </div>
+          <Button size="sm" variant="primary" onClick={() => setOpen(true)}>
+            <Plus className="w-3.5 h-3.5" />
+            Add Installation Now
+          </Button>
+        </div>
+      )}
 
       {loading ? (
         <SkeletonRows rows={4} />
@@ -444,6 +492,12 @@ export function MemberInstallationsPage() {
           </div>
         )}
       </Modal>
+
+      <GroupInstallationModal
+        open={groupOpen}
+        onClose={() => setGroupOpen(false)}
+        onCreated={load}
+      />
     </div>
   );
 }

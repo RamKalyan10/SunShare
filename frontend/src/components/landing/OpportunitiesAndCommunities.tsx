@@ -295,17 +295,19 @@ export function OpportunitiesAndCommunities({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Button variant="lime" size="lg" onClick={onGetStarted}>
-                Get Started
-                <ArrowRight className="w-4 h-4" />
-              </Button>
+              {!user && (
+                <Button variant="lime" size="lg" onClick={onGetStarted}>
+                  Get Started
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              )}
               <Link to={user ? '/app' : '/login'}>
                 <Button
-                  variant="secondary"
+                  variant={user ? 'lime' : 'secondary'}
                   size="lg"
-                  className="!bg-white/12 !text-white !border-white/30 hover:!bg-white/22"
+                  className={user ? '' : '!bg-white/12 !text-white !border-white/30 hover:!bg-white/22'}
                 >
-                  {user ? 'Dashboard' : 'Sign In'}
+                  {user ? 'Open Dashboard' : 'Sign In'}
                 </Button>
               </Link>
             </div>

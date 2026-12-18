@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Info, KeyRound, Shield, UserCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
-import { buildDeterministicLoginEmail } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { CommunityRegistrationRequest, CommunityResponse, Role } from '../types/api';
@@ -13,17 +12,13 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
-  const { user, firebaseConfigured, signInWithCredentials, enterDemoAsRole } = useAuth();
+  const { user, signInWithCredentials } = useAuth();
 
   const [mode, setMode] = useState<'SIGN_IN' | 'REGISTER'>('SIGN_IN');
   const [communities, setCommunities] = useState<CommunityResponse[]>([]);
   const [accountRole, setAccountRole] = useState<Role>('MEMBER');
   const [communityId, setCommunityId] = useState<string>(searchParams.get('communityId') || '');
-  const [blockNumber, setBlockNumber] = useState('A');
-  const [flatNumber, setFlatNumber] = useState('101');
-  const [username, setUsername] = useState('manager');
-  const [manualEmail, setManualEmail] = useState('');
-  const [useManualEmail, setUseManualEmail] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -53,36 +48,22 @@ export function LoginPage() {
   }, [user, navigate]);
 
   useEffect(() => {
-    api.getPublicCommunities().then(({ data }) => {
-      setCommunities(data);
-      if (data.length > 0) {
-        setCommunityId((prev) => prev || String(data[0].id));
-      }
-    });
+    api.getPublicCommunities()
+      .then((data) => {
+        setCommunities(data);
+        if (data.length > 0) {
+          setCommunityId((prev) => prev || String(data[0].id));
+        }
+      })
+      .catch(() => {});
   }, []);
-
-  const selectedCommunity = useMemo(
-    () => communities.find((c) => String(c.id) === communityId) || null,
-    [communities, communityId]
-  );
-
-  const resolvedLoginEmail = useMemo(() => {
-    if (useManualEmail) return manualEmail.trim();
-    return buildDeterministicLoginEmail({
-      accountRole,
-      communityName: selectedCommunity?.name || 'Green Heights',
-      blockNumber,
-      flatNumber,
-      username: accountRole === 'PLATFORM_ADMIN' ? username || 'admin' : username,
-    });
-  }, [useManualEmail, manualEmail, accountRole, selectedCommunity, blockNumber, flatNumber, username]);
 
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      await signInWithCredentials(resolvedLoginEmail, password);
+      await signInWithCredentials(loginEmail.trim(), password);
       showToast('Signed in to SunShare', 'success');
       navigate('/app', { replace: true });
     } catch (err) {
@@ -138,7 +119,7 @@ export function LoginPage() {
       {/* Left Photorealistic Split Panel */}
       <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between p-10 bg-[#082C65] text-white overflow-hidden">
         <img
-          src="/images/auth-solar-landscape.webp"
+          src="/images/auth-solar-landscape.jpg"
           alt="Sunlit solar canopy beneath a clear blue sky"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -217,19 +198,9 @@ export function LoginPage() {
             <>
               <h1 className="text-2xl font-bold text-[#101828]">Sign in to SunShare</h1>
               <p className="mt-1 text-xs text-[#64748B]">
-                Authenticated via Firebase ID tokens (`sunshare-1b003`). Role access is enforced by
-                the backend.
+                Authenticated via Firebase ID tokens (sunshare-1b003). Role access is enforced by the
+                backend.
               </p>
-
-              {!firebaseConfigured && (
-                <div className="mt-4 flex items-start gap-2.5 p-3 rounded-xl bg-[#EAF3FF] border border-[#38BDF8]/40 text-xs text-[#082C65]">
-                  <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#0754C8]" />
-                  <span>
-                    Demo Preview Mode active (<code>VITE_FIREBASE_API_KEY</code> unset). Use seeded
-                    credentials or the role switcher below.
-                  </span>
-                </div>
-              )}
 
               <form onSubmit={handleSignIn} className="mt-6 space-y-4">
                 {error && <ErrorBanner message={error} />}
@@ -247,11 +218,7 @@ export function LoginPage() {
                       <button
                         key={roleVal}
                         type="button"
-                        onClick={() => {
-                          setAccountRole(roleVal);
-                          if (roleVal === 'PLATFORM_ADMIN') setUsername('admin');
-                          if (roleVal === 'COMMUNITY_MANAGER') setUsername('manager');
-                        }}
+                        onClick={() => setAccountRole(roleVal)}
                         className={`h-9 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
                           accountRole === roleVal
                             ? 'bg-[#0754C8] text-white border-[#0754C8]'
@@ -264,91 +231,23 @@ export function LoginPage() {
                   </div>
                 </div>
 
-                {!useManualEmail ? (
-                  <>
-                    {accountRole !== 'PLATFORM_ADMIN' && (
-                      <div>
-                        <label htmlFor="login-community" className={labelClass}>Community</label>
-                        <select
-                          id="login-community"
-                          className={inputClass}
-                          value={communityId}
-                          onChange={(e) => setCommunityId(e.target.value)}
-                        >
-                          {communities.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name} ({c.city})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {accountRole === 'MEMBER' ? (
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label htmlFor="login-block" className={labelClass}>Block</label>
-                          <input
-                            id="login-block"
-                            required
-                            className={inputClass}
-                            value={blockNumber}
-                            onChange={(e) => setBlockNumber(e.target.value)}
-                            placeholder="A"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="login-flat" className={labelClass}>Flat Number</label>
-                          <input
-                            id="login-flat"
-                            required
-                            className={inputClass}
-                            value={flatNumber}
-                            onChange={(e) => setFlatNumber(e.target.value)}
-                            placeholder="101"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <label htmlFor="login-username" className={labelClass}>Username</label>
-                        <input
-                          id="login-username"
-                          required
-                          className={inputClass}
-                          value={username}
-                          onChange={(e) => setUsername(e.target.value)}
-                          placeholder={accountRole === 'PLATFORM_ADMIN' ? 'admin' : 'manager'}
-                        />
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div>
-                    <label htmlFor="login-email" className={labelClass}>Firebase Login Email</label>
-                    <input
-                      id="login-email"
-                      type="email"
-                      required
-                      className={inputClass}
-                      value={manualEmail}
-                      onChange={(e) => setManualEmail(e.target.value)}
-                      placeholder="housea-101@greenheights.com"
-                    />
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-                  <span className="truncate">
-                    Identity: <code className="font-mono-num text-[#101828]">{resolvedLoginEmail}</code>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setUseManualEmail((v) => !v)}
-                    className="text-[#0754C8] font-medium hover:underline cursor-pointer shrink-0 ml-2"
-                  >
-                    {useManualEmail ? 'Use builder' : 'Manual email'}
-                  </button>
+                <div>
+                  <label htmlFor="login-email" className={labelClass}>Login Email</label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    className={inputClass}
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder={
+                      accountRole === 'PLATFORM_ADMIN'
+                        ? 'sunshare@Admin.com'
+                        : accountRole === 'COMMUNITY_MANAGER'
+                          ? 'manager@community.com'
+                          : 'ha101@community.com'
+                    }
+                  />
                 </div>
 
                 <div>
@@ -389,52 +288,6 @@ export function LoginPage() {
                   {submitting ? 'Signing in...' : 'Sign In'}
                 </Button>
               </form>
-
-              {!firebaseConfigured && (
-                <div className="mt-6 pt-5 border-t border-[#E2E8F0] space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    Development Mock Quick-Launch
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        enterDemoAsRole('MEMBER');
-                        navigate('/app');
-                      }}
-                    >
-                      <UserCheck className="w-3.5 h-3.5 text-[#16A34A]" />
-                      Prosumer
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        enterDemoAsRole('COMMUNITY_MANAGER');
-                        navigate('/app');
-                      }}
-                    >
-                      <KeyRound className="w-3.5 h-3.5 text-[#0754C8]" />
-                      Coordinator
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        enterDemoAsRole('PLATFORM_ADMIN');
-                        navigate('/app');
-                      }}
-                    >
-                      <Shield className="w-3.5 h-3.5 text-[#082C65]" />
-                      Admin
-                    </Button>
-                  </div>
-                </div>
-              )}
             </>
           ) : regCreated ? (
             <div className="space-y-4">

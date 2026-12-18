@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import { GroupInstallationModal } from '../../components/GroupInstallationModal';
 import type { InstallationResponse, InstallationStatus } from '../../types/api';
 import {
   Button,
@@ -32,6 +33,7 @@ export function ManagerInstallationsPage() {
   const [status, setStatus] = useState<InstallationStatus>('APPROVED');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,6 +95,10 @@ export function ManagerInstallationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="lime" size="sm" onClick={() => setGroupOpen(true)}>
+            <Users className="w-3.5 h-3.5" />
+            Group Installation
+          </Button>
           <div className="relative w-56">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -238,6 +244,13 @@ export function ManagerInstallationsPage() {
           </div>
         </form>
       </Modal>
+
+      <GroupInstallationModal
+        open={groupOpen}
+        onClose={() => setGroupOpen(false)}
+        onCreated={load}
+        isManager
+      />
     </div>
   );
 }
