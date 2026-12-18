@@ -202,7 +202,11 @@ export function HeroSection({
                   <span>Approved Renewable Generation</span>
                 </div>
                 <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white">
-                  {stats ? <AnimatedNumber value={stats.approvedGenerationKwh} decimals={1} /> : '—'}
+                  {stats ? (
+                    <AnimatedNumber value={stats.approvedGenerationKwh} decimals={1} mono={false} />
+                  ) : (
+                    '—'
+                  )}
                   <span className="ml-1.5 text-xs font-medium text-[#EAF3FF]/75">kWh</span>
                 </p>
               </div>
@@ -217,7 +221,11 @@ export function HeroSection({
                 </div>
                 <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white">
                   {stats ? (
-                    <AnimatedNumber value={stats.totalRecordedConsumptionKwh} decimals={1} />
+                    <AnimatedNumber
+                      value={stats.totalRecordedConsumptionKwh}
+                      decimals={1}
+                      mono={false}
+                    />
                   ) : (
                     '—'
                   )}
@@ -234,9 +242,9 @@ export function HeroSection({
               </div>
               <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                 <span className="text-2xl sm:text-3xl font-extrabold text-white">
-                  {stats ? <AnimatedNumber value={stats.registeredCommunities} /> : '—'}
+                  {stats ? <AnimatedNumber value={stats.registeredCommunities} mono={false} /> : '—'}
                 </span>
-                <span className="text-xs font-mono-num text-[#EAF3FF]/80">
+                <span className="text-xs font-medium text-[#EAF3FF]/80 tabular-nums">
                   {stats ? stats.participatingResidences : '—'} residences ·{' '}
                   {stats ? stats.registeredInstallations : '—'} arrays
                 </span>

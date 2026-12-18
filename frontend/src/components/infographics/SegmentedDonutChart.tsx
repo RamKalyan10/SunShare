@@ -50,17 +50,23 @@ export function SegmentedDonutChart({
     );
   }
 
-  const size = 196;
+  const size = 212;
   const cx = size / 2;
   const cy = size / 2;
-  const radius = 70;
-  const strokeWidth = 26;
+  const radius = 78;
+  const strokeWidth = 24;
   const circumference = 2 * Math.PI * radius;
-  // Tiny 2px hairline seam preserves exact proportional arc lengths without large gaps
+  // Tiny hairline seam preserves exact proportional arc lengths without large gaps
   const seamPx = nonZero.length > 1 ? 2.5 : 0;
 
   let cumulativeOffset = 0;
   const primaryPct = nonZero.length > 0 ? Math.round((nonZero[0].value / total) * 1000) / 10 : 0;
+  const shortPrimaryLabel =
+    nonZero.length > 0
+      ? nonZero[0].label.toLowerCase().includes('solar')
+        ? 'Solar Share'
+        : nonZero[0].label
+      : centerLabel;
 
   return (
     <div className="flex flex-col items-center gap-5 w-full">
@@ -141,16 +147,16 @@ export function SegmentedDonutChart({
           })}
         </svg>
 
-        {/* Clean Sans-Serif Center Readout */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-          <span className="text-[11px] font-medium text-[#64748B] truncate max-w-full">
+        {/* Clean Sans-Serif Center Readout safely padded inside the inner ring */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-10 pointer-events-none">
+          <span className="text-[11px] font-medium text-[#64748B] leading-tight max-w-[104px] truncate">
             {activeIdx !== null
               ? nonZero[activeIdx].label
               : showPrimaryPercent
-                ? `${nonZero[0].label} Share`
+                ? shortPrimaryLabel
                 : centerLabel}
           </span>
-          <span className="mt-0.5 text-xl font-extrabold text-[#101828] tracking-tight">
+          <span className="mt-0.5 text-2xl font-extrabold text-[#101828] tracking-tight leading-none">
             {activeIdx !== null ? (
               <AnimatedNumber value={nonZero[activeIdx].value} decimals={1} mono={false} />
             ) : showPrimaryPercent ? (
@@ -159,10 +165,10 @@ export function SegmentedDonutChart({
               <AnimatedNumber value={total} decimals={1} mono={false} />
             )}
           </span>
-          <span className="text-[11px] font-medium text-[#64748B]">
+          <span className="mt-1 text-[11px] font-medium text-[#64748B] leading-tight">
             {activeIdx !== null || !showPrimaryPercent
               ? unit
-              : `${total.toLocaleString()} ${unit} total`}
+              : `${total.toLocaleString()} ${unit}`}
           </span>
         </div>
       </div>

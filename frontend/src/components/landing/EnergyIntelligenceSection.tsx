@@ -67,7 +67,7 @@ export function EnergyIntelligenceSection({
 
             <div className="flex items-baseline gap-2 flex-wrap">
               <span className="text-4xl sm:text-5xl xl:text-6xl font-extrabold text-[#16A34A] tracking-tight">
-                {stats ? <AnimatedNumber value={gen} decimals={1} /> : '—'}
+                {stats ? <AnimatedNumber value={gen} decimals={1} mono={false} /> : '—'}
               </span>
               <span className="text-base font-semibold text-[#64748B]">kWh</span>
             </div>
@@ -118,7 +118,7 @@ export function EnergyIntelligenceSection({
               </span>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-4xl sm:text-[2.6rem] font-extrabold text-[#0754C8] tracking-tight">
-                  {stats ? <AnimatedNumber value={cons} decimals={1} /> : '—'}
+                  {stats ? <AnimatedNumber value={cons} decimals={1} mono={false} /> : '—'}
                 </span>
                 <span className="text-sm font-semibold text-[#64748B]">kWh</span>
               </div>
@@ -172,11 +172,11 @@ export function EnergyIntelligenceSection({
               </span>
               <div className="flex items-baseline gap-3">
                 <span className="text-5xl font-extrabold text-[#082C65]">
-                  {stats ? <AnimatedNumber value={stats.registeredCommunities} /> : '—'}
+                  {stats ? <AnimatedNumber value={stats.registeredCommunities} mono={false} /> : '—'}
                 </span>
                 <span className="text-sm font-medium text-[#64748B]">Active Communities</span>
               </div>
-              <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1 text-xs font-mono-num text-[#101828]">
+              <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1 text-xs font-medium text-[#101828] tabular-nums">
                 <span>
                   <strong className="text-[#0754C8]">
                     {stats ? stats.participatingResidences : '—'}
