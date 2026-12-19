@@ -88,6 +88,9 @@ public class InsightDtos {
         private String description;
         @NotNull(message = "Category is required")
         private PostCategory category;
+        private String purchaseType;
+        private Boolean memberLedNegotiation;
+        private String initiativeDetail;
     }
 
     @Data
@@ -110,6 +113,9 @@ public class InsightDtos {
         private String title;
         private String description;
         private PostCategory category;
+        private String purchaseType;
+        private Boolean memberLedNegotiation;
+        private String initiativeDetail;
         private PostStatus status;
         private LocalDateTime createdAt;
     }

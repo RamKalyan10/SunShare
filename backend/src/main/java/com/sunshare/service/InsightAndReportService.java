@@ -1,9 +1,13 @@
 package com.sunshare.service;
 
 import com.lowagie.text.Document;
+import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
+import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.opencsv.CSVWriter;
@@ -20,12 +24,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStreamWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -124,6 +130,9 @@ public class InsightAndReportService {
     public ForecastResponse getCommunityForecast(int months) {
         Long communityId = SecurityUtils.getCurrentUser().getCommunityId();
         List<MonthlyTrendPoint> history = getMonthlyTrends(null, null);
+        if (history.isEmpty()) {
+            return emptyForecast("COMMUNITY", months);
+        }
         Community community = communityId != null ? communityRepository.findById(communityId).orElse(null) : null;
         String location = community != null ? community.getCity() + ", " + community.getState() : null;
         double capKw = communityId != null
@@ -133,7 +142,8 @@ public class InsightAndReportService {
         int resCount = communityId != null
                 ? (int) Math.max(1, residenceRepository.countByCommunityId(communityId))
                 : 1;
-        return predictionClientService.predict("COMMUNITY", history, months, location, capKw, resCount);
+        ForecastResponse response = predictionClientService.predict("COMMUNITY", history, months, location, capKw, resCount);
+        return maskProductionIfNoSolar(response, history, capKw);
     }
 
     @Transactional(readOnly = true)
@@ -144,6 +154,9 @@ public class InsightAndReportService {
         List<MonthlyTrendPoint> history = residenceId != null
                 ? aggregateMonthly(readingRepository.findApprovedByResidence(residenceId))
                 : List.of();
+        if (history.isEmpty()) {
+            return emptyForecast("PERSONAL", months);
+        }
         Community community = communityId != null ? communityRepository.findById(communityId).orElse(null) : null;
         String location = community != null ? community.getCity() + ", " + community.getState() : null;
         double capKw = installationRepository.findByOwnerIdOrderByCreatedAtDesc(current.getId())
@@ -151,7 +164,8 @@ public class InsightAndReportService {
                 .filter(i -> i.getStatus() == InstallationStatus.APPROVED)
                 .mapToDouble(i -> i.getCapacityKw().doubleValue())
                 .sum();
-        return predictionClientService.predict("PERSONAL", history, months, location, capKw, 1);
+        ForecastResponse response = predictionClientService.predict("PERSONAL", history, months, location, capKw, 1);
+        return maskProductionIfNoSolar(response, history, capKw);
     }
 
     @Transactional(readOnly = true)
@@ -159,13 +173,42 @@ public class InsightAndReportService {
         List<MonthlyTrendPoint> history = aggregateMonthly(
                 readingRepository.findByStatusOrderByPeriodStartAsc(ReadingStatus.APPROVED)
         );
+        if (history.isEmpty()) {
+            return emptyForecast("PLATFORM", months);
+        }
         double capKw = installationRepository.findAll()
                 .stream()
                 .filter(i -> i.getStatus() == InstallationStatus.APPROVED)
                 .mapToDouble(i -> i.getCapacityKw().doubleValue())
                 .sum();
         int resCount = (int) Math.max(1, residenceRepository.count());
-        return predictionClientService.predict("PLATFORM", history, months, "India (Multi-Community)", capKw, resCount);
+        ForecastResponse response = predictionClientService.predict("PLATFORM", history, months, "India (Multi-Community)", capKw, resCount);
+        return maskProductionIfNoSolar(response, history, capKw);
+    }
+
+    private ForecastResponse emptyForecast(String scope, int months) {
+        return ForecastResponse.builder()
+                .scope(scope)
+                .method("No historical records")
+                .disclaimer("No approved energy records found for this scope yet.")
+                .forecasts(List.of())
+                .build();
+    }
+
+    private ForecastResponse maskProductionIfNoSolar(ForecastResponse response, List<MonthlyTrendPoint> history, double capKw) {
+        boolean hasProductionHistory = history.stream()
+                .anyMatch(h -> h.getGenerationKwh() != null && h.getGenerationKwh().compareTo(BigDecimal.ZERO) > 0);
+        if (capKw > 0 || hasProductionHistory || response == null || response.getForecasts() == null) {
+            return response;
+        }
+        response.getForecasts().forEach(point -> {
+            point.setPredictedGenerationKwh(BigDecimal.ZERO);
+            BigDecimal cons = point.getPredictedConsumptionKwh() != null
+                    ? point.getPredictedConsumptionKwh()
+                    : BigDecimal.ZERO;
+            point.setEstimatedNetBalanceKwh(cons.negate().setScale(2, RoundingMode.HALF_UP));
+        });
+        return response;
     }
 
     private List<MonthlyTrendPoint> aggregateMonthly(List<EnergyReading> readings) {
@@ -218,6 +261,9 @@ public class InsightAndReportService {
                 .title(req.getTitle().trim())
                 .description(req.getDescription().trim())
                 .category(req.getCategory())
+                .purchaseType(req.getPurchaseType() != null && !req.getPurchaseType().isBlank() ? req.getPurchaseType().trim() : null)
+                .memberLedNegotiation(req.getMemberLedNegotiation())
+                .initiativeDetail(req.getInitiativeDetail() != null && !req.getInitiativeDetail().isBlank() ? req.getInitiativeDetail().trim() : null)
                 .status(current.getRole() == Role.COMMUNITY_MANAGER ? PostStatus.APPROVED : PostStatus.PENDING)
                 .build();
 
@@ -286,19 +332,50 @@ public class InsightAndReportService {
     public byte[] exportEnergyReportCsv(LocalDate fromDate, LocalDate toDate) {
         List<MonthlyTrendPoint> trends = getMonthlyTrends(fromDate, toDate);
         EmissionReportResponse summary = getEmissionReport(fromDate, toDate);
+        BigDecimal netBalance = summary.getApprovedGenerationKwh().subtract(summary.getApprovedConsumptionKwh());
+        BigDecimal selfConsumed = summary.getApprovedGenerationKwh().min(summary.getApprovedConsumptionKwh());
+        String periodLabel = (fromDate != null || toDate != null)
+                ? (fromDate != null ? fromDate.toString() : "Start") + " to " + (toDate != null ? toDate.toString() : "Present")
+                : "All Recorded Periods";
+        String generatedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream();
              CSVWriter writer = new CSVWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
-            writer.writeNext(new String[]{"SunShare Community Energy Report", summary.getCommunityName()});
-            writer.writeNext(new String[]{"Month", "Approved Generation (kWh)", "Approved Consumption (kWh)"});
-            for (MonthlyTrendPoint p : trends) {
-                writer.writeNext(new String[]{p.getMonth(), p.getGenerationKwh().toPlainString(), p.getConsumptionKwh().toPlainString()});
-            }
-            writer.writeNext(new String[]{"TOTAL", summary.getApprovedGenerationKwh().toPlainString(), summary.getApprovedConsumptionKwh().toPlainString()});
+            writer.writeNext(new String[]{"SunShare Community Energy & Emissions Report"});
+            writer.writeNext(new String[]{"Community", summary.getCommunityName()});
+            writer.writeNext(new String[]{"Reporting Period", periodLabel});
+            writer.writeNext(new String[]{"Generated At", generatedAt});
+            writer.writeNext(new String[]{});
+
+            writer.writeNext(new String[]{"SUMMARY METRICS", "VALUE", "NOTES"});
+            writer.writeNext(new String[]{"Total Approved Generation (kWh)", summary.getApprovedGenerationKwh().toPlainString(), "Coordinator-approved solar production"});
+            writer.writeNext(new String[]{"Total Approved Consumption (kWh)", summary.getApprovedConsumptionKwh().toPlainString(), "Coordinator-approved grid consumption"});
+            writer.writeNext(new String[]{"Estimated Community Self-Consumption (kWh)", selfConsumed.toPlainString(), "min(Generation, Consumption)"});
+            writer.writeNext(new String[]{"Net Energy Balance (kWh)", netBalance.toPlainString(), netBalance.compareTo(BigDecimal.ZERO) >= 0 ? "Surplus" : "Grid Deficit"});
             if (summary.getEstimatedAvoidedEmissionsKgCo2() != null) {
                 writer.writeNext(new String[]{"Estimated Avoided CO2 (kg)", summary.getEstimatedAvoidedEmissionsKgCo2().toPlainString(),
-                        "Factor: " + summary.getEmissionFactorKgPerKwh() + " (" + summary.getEmissionFactorSource() + ")"});
+                        "Factor: " + summary.getEmissionFactorKgPerKwh() + " kg CO2/kWh (" + summary.getEmissionFactorSource() + ")"});
             }
+            writer.writeNext(new String[]{});
+
+            writer.writeNext(new String[]{"Month", "Approved Generation (kWh)", "Approved Consumption (kWh)", "Net Balance (kWh)"});
+            for (MonthlyTrendPoint p : trends) {
+                BigDecimal mNet = p.getGenerationKwh().subtract(p.getConsumptionKwh());
+                writer.writeNext(new String[]{
+                        p.getMonth(),
+                        p.getGenerationKwh().toPlainString(),
+                        p.getConsumptionKwh().toPlainString(),
+                        mNet.toPlainString()
+                });
+            }
+            writer.writeNext(new String[]{
+                    "TOTAL",
+                    summary.getApprovedGenerationKwh().toPlainString(),
+                    summary.getApprovedConsumptionKwh().toPlainString(),
+                    netBalance.toPlainString()
+            });
+            writer.writeNext(new String[]{});
+            writer.writeNext(new String[]{"Methodology Disclosure", summary.getMethodologyDisclosure()});
             writer.flush();
             return out.toByteArray();
         } catch (Exception ex) {
@@ -310,43 +387,162 @@ public class InsightAndReportService {
     public byte[] exportEnergyReportPdf(LocalDate fromDate, LocalDate toDate) {
         List<MonthlyTrendPoint> trends = getMonthlyTrends(fromDate, toDate);
         EmissionReportResponse summary = getEmissionReport(fromDate, toDate);
+        BigDecimal netBalance = summary.getApprovedGenerationKwh().subtract(summary.getApprovedConsumptionKwh());
+        BigDecimal selfConsumed = summary.getApprovedGenerationKwh().min(summary.getApprovedConsumptionKwh());
+        String periodLabel = (fromDate != null || toDate != null)
+                ? (fromDate != null ? fromDate.toString() : "Start") + " to " + (toDate != null ? toDate.toString() : "Present")
+                : "All Recorded Periods";
+        String generatedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Document doc = new Document();
+            Document doc = new Document(PageSize.A4, 36, 36, 36, 36);
             PdfWriter.getInstance(doc, out);
             doc.open();
 
-            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16);
-            Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 10);
+            Color navy = new Color(8, 44, 101);
+            Color blueAccent = new Color(7, 84, 200);
+            Color slateText = new Color(71, 85, 105);
+            Color lightBg = new Color(248, 250, 252);
+            Color softBlue = new Color(239, 246, 255);
+            Color softGreen = new Color(240, 253, 244);
+            Color borderGray = new Color(226, 232, 240);
 
-            doc.add(new Paragraph("SunShare Community Energy Report - " + summary.getCommunityName(), titleFont));
-            doc.add(new Paragraph("Total Approved Generation: " + summary.getApprovedGenerationKwh() + " kWh", bodyFont));
-            doc.add(new Paragraph("Total Approved Consumption: " + summary.getApprovedConsumptionKwh() + " kWh", bodyFont));
-            if (summary.getEstimatedAvoidedEmissionsKgCo2() != null) {
-                doc.add(new Paragraph("Estimated Avoided Emissions: " + summary.getEstimatedAvoidedEmissionsKgCo2()
-                        + " kg CO2 (Factor: " + summary.getEmissionFactorKgPerKwh() + " kg/kWh, Source: "
-                        + summary.getEmissionFactorSource() + ")", bodyFont));
-            }
-            doc.add(new Paragraph(" "));
+            Font headerTitleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 17, Color.WHITE);
+            Font headerSubFont = FontFactory.getFont(FontFactory.HELVETICA, 10, new Color(219, 234, 254));
+            Font sectionFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, navy);
+            Font kpiLabelFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, slateText);
+            Font kpiValueFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13, navy);
+            Font tableHeadFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.WHITE);
+            Font cellFont = FontFactory.getFont(FontFactory.HELVETICA, 9, new Color(16, 24, 40));
+            Font cellBoldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, navy);
+            Font noteFont = FontFactory.getFont(FontFactory.HELVETICA, 8, slateText);
 
-            PdfPTable table = new PdfPTable(3);
+            // Header Banner
+            PdfPTable banner = new PdfPTable(1);
+            banner.setWidthPercentage(100);
+            PdfPCell bannerCell = new PdfPCell();
+            bannerCell.setBackgroundColor(navy);
+            bannerCell.setBorderColor(navy);
+            bannerCell.setPadding(16f);
+            bannerCell.addElement(new Paragraph("SunShare — Community Energy & Emissions Report", headerTitleFont));
+            bannerCell.addElement(new Paragraph(
+                    summary.getCommunityName() + "  |  Period: " + periodLabel + "  |  Generated: " + generatedAt,
+                    headerSubFont));
+            banner.addCell(bannerCell);
+            banner.setSpacingAfter(14f);
+            doc.add(banner);
+
+            // Summary KPI Cards
+            Paragraph summaryHeading = new Paragraph("Executive Summary", sectionFont);
+            summaryHeading.setSpacingAfter(6f);
+            doc.add(summaryHeading);
+
+            PdfPTable kpiTable = new PdfPTable(4);
+            kpiTable.setWidthPercentage(100);
+            kpiTable.setSpacingAfter(14f);
+            addKpiCell(kpiTable, "APPROVED GENERATION", summary.getApprovedGenerationKwh() + " kWh", softGreen, borderGray, kpiLabelFont, kpiValueFont);
+            addKpiCell(kpiTable, "APPROVED CONSUMPTION", summary.getApprovedConsumptionKwh() + " kWh", softBlue, borderGray, kpiLabelFont, kpiValueFont);
+            addKpiCell(kpiTable, "SELF-CONSUMED", selfConsumed + " kWh", lightBg, borderGray, kpiLabelFont, kpiValueFont);
+            addKpiCell(
+                    kpiTable,
+                    "EST. AVOIDED CO2",
+                    summary.getEstimatedAvoidedEmissionsKgCo2() != null
+                            ? summary.getEstimatedAvoidedEmissionsKgCo2() + " kg"
+                            : "Not configured",
+                    softGreen,
+                    borderGray,
+                    kpiLabelFont,
+                    kpiValueFont
+            );
+            doc.add(kpiTable);
+
+            // Monthly Breakdown Table
+            Paragraph monthlyHeading = new Paragraph("Monthly Energy Breakdown", sectionFont);
+            monthlyHeading.setSpacingAfter(6f);
+            doc.add(monthlyHeading);
+
+            PdfPTable table = new PdfPTable(4);
             table.setWidthPercentage(100);
-            table.addCell("Month");
-            table.addCell("Generation (kWh)");
-            table.addCell("Consumption (kWh)");
-            for (MonthlyTrendPoint p : trends) {
-                table.addCell(p.getMonth());
-                table.addCell(p.getGenerationKwh().toPlainString());
-                table.addCell(p.getConsumptionKwh().toPlainString());
+            table.setWidths(new float[]{2.2f, 2.2f, 2.2f, 2.2f});
+
+            String[] headers = {"Month", "Approved Generation (kWh)", "Approved Consumption (kWh)", "Net Balance (kWh)"};
+            for (int i = 0; i < headers.length; i++) {
+                PdfPCell hCell = new PdfPCell(new Phrase(headers[i], tableHeadFont));
+                hCell.setBackgroundColor(blueAccent);
+                hCell.setBorderColor(blueAccent);
+                hCell.setPadding(8f);
+                hCell.setHorizontalAlignment(i == 0 ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT);
+                table.addCell(hCell);
             }
+
+            if (trends.isEmpty()) {
+                PdfPCell emptyCell = new PdfPCell(new Phrase("No approved readings recorded in the selected period.", cellFont));
+                emptyCell.setColspan(4);
+                emptyCell.setPadding(12f);
+                emptyCell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                emptyCell.setBorderColor(borderGray);
+                table.addCell(emptyCell);
+            } else {
+                for (int idx = 0; idx < trends.size(); idx++) {
+                    MonthlyTrendPoint p = trends.get(idx);
+                    BigDecimal mNet = p.getGenerationKwh().subtract(p.getConsumptionKwh());
+                    Color rowBg = (idx % 2 == 1) ? lightBg : Color.WHITE;
+                    addDataCell(table, p.getMonth(), cellFont, rowBg, borderGray, Element.ALIGN_LEFT);
+                    addDataCell(table, p.getGenerationKwh().toPlainString(), cellFont, rowBg, borderGray, Element.ALIGN_RIGHT);
+                    addDataCell(table, p.getConsumptionKwh().toPlainString(), cellFont, rowBg, borderGray, Element.ALIGN_RIGHT);
+                    addDataCell(table, mNet.toPlainString(), cellFont, rowBg, borderGray, Element.ALIGN_RIGHT);
+                }
+                addDataCell(table, "TOTAL", cellBoldFont, softBlue, borderGray, Element.ALIGN_LEFT);
+                addDataCell(table, summary.getApprovedGenerationKwh().toPlainString(), cellBoldFont, softBlue, borderGray, Element.ALIGN_RIGHT);
+                addDataCell(table, summary.getApprovedConsumptionKwh().toPlainString(), cellBoldFont, softBlue, borderGray, Element.ALIGN_RIGHT);
+                addDataCell(table, netBalance.toPlainString(), cellBoldFont, softBlue, borderGray, Element.ALIGN_RIGHT);
+            }
+            table.setSpacingAfter(14f);
             doc.add(table);
-            doc.add(new Paragraph(" "));
-            doc.add(new Paragraph("Disclosure: " + summary.getMethodologyDisclosure(), bodyFont));
+
+            // Methodology & Emission Factor Footer
+            PdfPTable footerBox = new PdfPTable(1);
+            footerBox.setWidthPercentage(100);
+            PdfPCell fCell = new PdfPCell();
+            fCell.setBackgroundColor(lightBg);
+            fCell.setBorderColor(borderGray);
+            fCell.setPadding(10f);
+            String factorText = summary.getEmissionFactorKgPerKwh() != null
+                    ? "Grid Emission Factor: " + summary.getEmissionFactorKgPerKwh() + " kg CO2/kWh (" + summary.getEmissionFactorSource() + ")"
+                    : "Grid Emission Factor: Not configured";
+            fCell.addElement(new Paragraph(factorText, cellBoldFont));
+            Paragraph disc = new Paragraph("Methodology Disclosure: " + summary.getMethodologyDisclosure(), noteFont);
+            disc.setSpacingBefore(3f);
+            fCell.addElement(disc);
+            footerBox.addCell(fCell);
+            doc.add(footerBox);
+
             doc.close();
             return out.toByteArray();
         } catch (Exception ex) {
             throw new RuntimeException("Failed to export PDF report", ex);
         }
+    }
+
+    private void addKpiCell(PdfPTable table, String label, String value, Color bg, Color border, Font labelFont, Font valueFont) {
+        PdfPCell cell = new PdfPCell();
+        cell.setBackgroundColor(bg);
+        cell.setBorderColor(border);
+        cell.setPadding(10f);
+        Paragraph pLabel = new Paragraph(label, labelFont);
+        pLabel.setSpacingAfter(4f);
+        cell.addElement(pLabel);
+        cell.addElement(new Paragraph(value, valueFont));
+        table.addCell(cell);
+    }
+
+    private void addDataCell(PdfPTable table, String text, Font font, Color bg, Color border, int align) {
+        PdfPCell cell = new PdfPCell(new Phrase(text, font));
+        cell.setBackgroundColor(bg);
+        cell.setBorderColor(border);
+        cell.setPadding(7f);
+        cell.setHorizontalAlignment(align);
+        table.addCell(cell);
     }
 
     private CommunityPostResponse toPostResponse(CommunityPost p) {
@@ -358,6 +554,9 @@ public class InsightAndReportService {
                 .title(p.getTitle())
                 .description(p.getDescription())
                 .category(p.getCategory())
+                .purchaseType(p.getPurchaseType())
+                .memberLedNegotiation(p.getMemberLedNegotiation())
+                .initiativeDetail(p.getInitiativeDetail())
                 .status(p.getStatus())
                 .createdAt(p.getCreatedAt())
                 .build();

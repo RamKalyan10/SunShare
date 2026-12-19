@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BatteryCharging, Bell, CheckCircle2, Info, Sun, Zap } from 'lucide-react';
+import { ArrowRight, BatteryCharging, Bell, CheckCircle2, Sun, Zap } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import type {
   CommunityInsightResponse,
-  InstallationSummaryPoint,
-  MonthlyTrendPoint,
   NotificationResponse,
   PersonalInsightResponse,
   ReadingResponse,
@@ -24,18 +23,16 @@ import { KpiInfographicCard } from '../../components/infographics/KpiInfographic
 import { RoundedTrackBarChart } from '../../components/infographics/RoundedTrackBarChart';
 import { SegmentedDonutChart } from '../../components/infographics/SegmentedDonutChart';
 import { ConcentricUtilizationRings } from '../../components/infographics/ConcentricUtilizationRings';
-import { SolarActivityHeatmap } from '../../components/infographics/SolarActivityHeatmap';
 import { SegmentedPerformanceBar } from '../../components/infographics/SegmentedPerformanceBar';
 import { SustainabilityImpactCard } from '../../components/infographics/SustainabilityImpactCard';
 
 export function MemberOverview() {
+  const { user } = useAuth();
   const [personal, setPersonal] = useState<PersonalInsightResponse | null>(null);
   const [community, setCommunity] = useState<CommunityInsightResponse | null>(null);
-  const [monthly, setMonthly] = useState<MonthlyTrendPoint[]>([]);
-  const [installations, setInstallations] = useState<InstallationSummaryPoint[]>([]);
   const [myReadings, setMyReadings] = useState<ReadingResponse[]>([]);
   const [alerts, setAlerts] = useState<NotificationResponse[]>([]);
-  const [barMode, setBarMode] = useState<'MONTHLY' | 'INSTALLATIONS'>('MONTHLY');
+  const [chartView, setChartView] = useState<'CONSUMPTION' | 'PRODUCTION'>('CONSUMPTION');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,18 +40,14 @@ export function MemberOverview() {
     setLoading(true);
     setError(null);
     try {
-      const [p, c, m, inst, r, n] = await Promise.all([
+      const [p, c, r, n] = await Promise.all([
         api.getPersonalInsights(),
         api.getCommunityInsights(),
-        api.getMonthlyTrends(),
-        api.getInstallationInsights(),
         api.getMyReadings(0, 50),
         api.getNotifications(0, 4),
       ]);
       setPersonal(p);
       setCommunity(c);
-      setMonthly(m);
-      setInstallations(inst);
       setMyReadings(r.content);
       setAlerts(n.content);
     } catch (err) {
@@ -72,8 +65,34 @@ export function MemberOverview() {
   if (error) return <ErrorBanner message={error} onRetry={load} />;
   if (!personal || !community) return null;
 
-  const genSeries = monthly.map((m) => Number(m.generationKwh));
-  const consSeries = monthly.map((m) => Number(m.consumptionKwh));
+  const isProsumer =
+    user?.memberType === 'PROSUMER' ||
+    personal.myInstallationsCount > 0 ||
+    personal.totalApprovedGenerationKwh > 0;
+
+  const approvedMyReadings = myReadings.filter((r) => r.status === 'APPROVED');
+
+  const buildMonthlyFromReadings = (type: 'CONSUMPTION' | 'PRODUCTION') => {
+    const map = new Map<string, number>();
+    for (const r of approvedMyReadings) {
+      if (r.readingType !== type) continue;
+      const ym = r.periodStart.slice(0, 7);
+      map.set(ym, (map.get(ym) ?? 0) + Number(r.effectiveKwh || 0));
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-7)
+      .map(([ym, total]) => ({
+        label: ym.slice(2),
+        value: Math.round(total * 100) / 100,
+      }));
+  };
+
+  const myConsumptionBars = buildMonthlyFromReadings('CONSUMPTION');
+  const myProductionBars = buildMonthlyFromReadings('PRODUCTION');
+
+  const genSeries = myProductionBars.map((b) => b.value);
+  const consSeries = myConsumptionBars.map((b) => b.value);
 
   // Energy distribution (personal if residence has generation/consumption, otherwise community)
   const usePersonalDist =
@@ -104,16 +123,7 @@ export function MemberOverview() {
         )
       : 0;
 
-  const barData =
-    barMode === 'MONTHLY'
-      ? monthly.slice(-7).map((m) => ({
-          label: m.month.slice(2),
-          value: Number(m.generationKwh),
-        }))
-      : installations.slice(0, 7).map((i) => ({
-          label: `${i.blockNumber}-${i.flatNumber}`,
-          value: Number(i.approvedGenerationKwh),
-        }));
+  const prodBarData = myProductionBars;
 
   return (
     <div className="space-y-6">
@@ -133,18 +143,24 @@ export function MemberOverview() {
       </div>
 
       {/* Top Row: KPI Micro-Infographics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiInfographicCard
-          label="My Approved Generation"
-          value={personal.totalApprovedGenerationKwh}
-          decimals={1}
-          unit="kWh"
-          hint={`${personal.myInstallationsCount} installation(s)`}
-          accent="green"
-          series={genSeries}
-          icon={<Sun className="w-4 h-4" />}
-          delay={0}
-        />
+      <div
+        className={`grid grid-cols-1 sm:grid-cols-2 ${
+          isProsumer ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+        } gap-4`}
+      >
+        {isProsumer && (
+          <KpiInfographicCard
+            label="My Approved Generation"
+            value={personal.totalApprovedGenerationKwh}
+            decimals={1}
+            unit="kWh"
+            hint={`${personal.myInstallationsCount} installation(s)`}
+            accent="green"
+            series={genSeries}
+            icon={<Sun className="w-4 h-4" />}
+            delay={0}
+          />
+        )}
         <KpiInfographicCard
           label="My Approved Consumption"
           value={personal.totalApprovedConsumptionKwh}
@@ -178,48 +194,57 @@ export function MemberOverview() {
         />
       </div>
 
-      {personal.balanceDisclaimer && (
-        <div className="flex items-start gap-2.5 p-3.5 rounded-2xl border border-[#38BDF8]/35 bg-[#EAF3FF]/60 text-xs text-[#082C65]">
-          <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#0754C8]" />
-          <span>{personal.balanceDisclaimer}</span>
-        </div>
-      )}
-
-      {/* Middle Row: Asymmetric 7 + 5 Bento Grid */}
+      {/* Middle Row: Wide Consumption/Production Chart (7) + Energy Distribution (5) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-7">
-          <CardHeader>
+          <CardHeader className="flex-wrap gap-3">
             <div>
-              <CardTitle>Energy Generation Overview</CardTitle>
+              <CardTitle>
+                {isProsumer && chartView === 'PRODUCTION'
+                  ? 'My Production Records'
+                  : 'My Consumption Details'}
+              </CardTitle>
               <p className="text-xs text-[#64748B] mt-0.5">
-                Approved solar output with peak period highlight
+                {isProsumer && chartView === 'PRODUCTION'
+                  ? 'Approved solar output with peak period highlight'
+                  : 'Your approved monthly grid consumption (kWh)'}
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
-              <button
-                type="button"
-                onClick={() => setBarMode('MONTHLY')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                  barMode === 'MONTHLY' ? 'bg-white text-[#101828] shadow-xs' : 'text-[#64748B]'
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setBarMode('INSTALLATIONS')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                  barMode === 'INSTALLATIONS'
-                    ? 'bg-white text-[#101828] shadow-xs'
-                    : 'text-[#64748B]'
-                }`}
-              >
-                Arrays
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isProsumer && (
+                <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setChartView('CONSUMPTION')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                      chartView === 'CONSUMPTION'
+                        ? 'bg-white text-[#101828] shadow-xs'
+                        : 'text-[#64748B]'
+                    }`}
+                  >
+                    Consumption
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartView('PRODUCTION')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                      chartView === 'PRODUCTION'
+                        ? 'bg-white text-[#101828] shadow-xs'
+                        : 'text-[#64748B]'
+                    }`}
+                  >
+                    Production
+                  </button>
+                </div>
+              )}
             </div>
           </CardHeader>
           <CardBody>
-            <RoundedTrackBarChart data={barData} />
+            <RoundedTrackBarChart
+              data={
+                isProsumer && chartView === 'PRODUCTION' ? prodBarData : myConsumptionBars
+              }
+            />
           </CardBody>
         </Card>
 
@@ -230,7 +255,9 @@ export function MemberOverview() {
                 {usePersonalDist ? 'My Energy Distribution' : 'Community Energy Distribution'}
               </CardTitle>
               <p className="text-xs text-[#64748B] mt-0.5">
-                Approved generation vs consumption mix
+                {isProsumer
+                  ? 'Approved generation vs consumption mix'
+                  : 'Approved consumption & community energy mix'}
               </p>
             </div>
           </CardHeader>
@@ -247,9 +274,9 @@ export function MemberOverview() {
         </Card>
       </div>
 
-      {/* Lower Row: Concentric Utilization Rings + Solar Activity Heatmap */}
+      {/* Lower Row: Concentric Utilization Rings (6) + Submission Verification (6) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-5">
+        <Card className="lg:col-span-6">
           <CardHeader>
             <CardTitle>Utilization &amp; Verification Rings</CardTitle>
           </CardHeader>
@@ -281,30 +308,26 @@ export function MemberOverview() {
           </CardBody>
         </Card>
 
-        <Card className="lg:col-span-7 flex flex-col justify-between">
+        <Card className="lg:col-span-6 flex flex-col">
           <CardHeader>
             <div>
-              <CardTitle>Meter Reading Activity Heatmap</CardTitle>
+              <CardTitle>Submission Verification</CardTitle>
               <p className="text-xs text-[#64748B] mt-0.5">
-                Daily prorated kWh intensity across your submitted reading periods
+                Approval status across all meter readings you have submitted
               </p>
             </div>
           </CardHeader>
-          <CardBody className="space-y-6">
-            <SolarActivityHeatmap readings={myReadings} />
-
-            <div className="pt-4 border-t border-[#E2E8F0]">
-              <SegmentedPerformanceBar
-                title="My Submission Verification Breakdown"
-                headlineValue={totalSubmissions}
-                headlineUnit="total readings"
-                segments={[
-                  { label: 'Approved', count: personal.approvedReadingsCount, color: '#16A34A' },
-                  { label: 'Pending', count: personal.pendingReadingsCount, color: '#0754C8' },
-                  { label: 'Rejected', count: personal.rejectedReadingsCount, color: '#082C65' },
-                ]}
-              />
-            </div>
+          <CardBody className="flex-1 flex flex-col justify-center">
+            <SegmentedPerformanceBar
+              title="My Submission Verification Breakdown"
+              headlineValue={totalSubmissions}
+              headlineUnit="total readings"
+              segments={[
+                { label: 'Approved', count: personal.approvedReadingsCount, color: '#16A34A' },
+                { label: 'Pending', count: personal.pendingReadingsCount, color: '#0754C8' },
+                { label: 'Rejected', count: personal.rejectedReadingsCount, color: '#082C65' },
+              ]}
+            />
           </CardBody>
         </Card>
       </div>

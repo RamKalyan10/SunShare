@@ -200,15 +200,29 @@ export function GroupInstallationModal({
           </div>
           <div>
             <label htmlFor="grp-brand" className={labelClass}>
-              Inverter Brand
+              Inverter Type / Brand
             </label>
-            <input
+            <select
               id="grp-brand"
               className={inputClass}
               value={inverterBrand}
               onChange={(e) => setInverterBrand(e.target.value)}
-              placeholder="SMA"
-            />
+            >
+              <option value="">Select inverter type...</option>
+              <option value="String Inverter">String Inverter</option>
+              <option value="Microinverter">Microinverter</option>
+              <option value="Hybrid Inverter">Hybrid Inverter</option>
+              <option value="Central Inverter">Central Inverter</option>
+              <option value="Enphase Microinverter">Enphase Microinverter</option>
+              <option value="SolarEdge">SolarEdge</option>
+              <option value="Growatt">Growatt</option>
+              <option value="Sungrow">Sungrow</option>
+              <option value="Fronius">Fronius</option>
+              <option value="SMA">SMA</option>
+              <option value="Luminous">Luminous</option>
+              <option value="Havells">Havells</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
           <div>
             <label htmlFor="grp-model" className={labelClass}>

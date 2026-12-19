@@ -112,6 +112,10 @@ export function MemberReadingsPage() {
 
   const handleSubmitReading = async (e: FormEvent) => {
     e.preventDefault();
+    if (!file) {
+      setSubmitError('Please attach a supporting proof file before submitting your reading.');
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -547,11 +551,12 @@ export function MemberReadingsPage() {
 
           <div>
             <label htmlFor="read-file" className={labelClass}>
-              Supporting File (jpg, png, pdf, csv · max 10MB)
+              Supporting Proof File * (jpg, png, pdf, csv · max 10MB)
             </label>
             <input
               id="read-file"
               type="file"
+              required
               accept=".jpg,.jpeg,.png,.pdf,.csv"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
               className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[var(--border-default)] file:text-xs file:font-medium file:bg-[var(--bg-subtle)] hover:file:bg-[var(--border-default)]"

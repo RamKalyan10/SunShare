@@ -69,6 +69,7 @@ public class CommunityService {
     public List<CommunityResponse> getActiveCommunitiesForLogin() {
         return communityRepository.findByStatusOrderByNameAsc(CommunityStatus.ACTIVE)
                 .stream()
+                .filter(c -> !Boolean.FALSE.equals(c.getIsPublic()))
                 .map(this::toCommunityResponse)
                 .toList();
     }
@@ -170,6 +171,9 @@ public class CommunityService {
         community.setDescription(req.getDescription());
         community.setApproxResidences(req.getApproxResidences());
         community.setNumBlocks(req.getNumBlocks());
+        if (req.getIsPublic() != null) {
+            community.setIsPublic(req.getIsPublic());
+        }
         Community saved = communityRepository.save(community);
         auditLogService.log(current.getId(), "COMMUNITY_PROFILE_UPDATED", "Community", saved.getId(), "Updated profile");
         return toCommunityResponse(saved);
@@ -584,6 +588,7 @@ public class CommunityService {
                 .description(c.getDescription())
                 .approxResidences(c.getApproxResidences())
                 .numBlocks(c.getNumBlocks())
+                .isPublic(!Boolean.FALSE.equals(c.getIsPublic()))
                 .status(c.getStatus())
                 .createdAt(c.getCreatedAt())
                 .build();

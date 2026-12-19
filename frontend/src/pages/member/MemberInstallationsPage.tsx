@@ -377,14 +377,28 @@ export function MemberInstallationsPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="inst-brand" className={labelClass}>Inverter Brand</label>
-              <input
+              <label htmlFor="inst-brand" className={labelClass}>Inverter Type / Brand</label>
+              <select
                 id="inst-brand"
                 className={inputClass}
                 value={form.inverterBrand}
                 onChange={(e) => setForm({ ...form, inverterBrand: e.target.value })}
-                placeholder="Enphase"
-              />
+              >
+                <option value="">Select inverter type...</option>
+                <option value="String Inverter">String Inverter</option>
+                <option value="Microinverter">Microinverter</option>
+                <option value="Hybrid Inverter">Hybrid Inverter</option>
+                <option value="Central Inverter">Central Inverter</option>
+                <option value="Enphase Microinverter">Enphase Microinverter</option>
+                <option value="SolarEdge">SolarEdge</option>
+                <option value="Growatt">Growatt</option>
+                <option value="Sungrow">Sungrow</option>
+                <option value="Fronius">Fronius</option>
+                <option value="SMA">SMA</option>
+                <option value="Luminous">Luminous</option>
+                <option value="Havells">Havells</option>
+                <option value="Other">Other</option>
+              </select>
             </div>
             <div>
               <label htmlFor="inst-model" className={labelClass}>Inverter Model</label>

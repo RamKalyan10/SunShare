@@ -173,6 +173,12 @@ export const api = {
     );
   },
 
+  async updateProfile(body: CompleteProfileRequest): Promise<UserProfileResponse> {
+    return call(
+      async () => (await http.put<UserProfileResponse>('/api/auth/profile', body)).data
+    );
+  },
+
   async resetPassword(body: ResetPasswordRequest): Promise<{ message: string }> {
     return call(
       async () => (await http.post<{ message: string }>('/api/auth/reset-password', body)).data

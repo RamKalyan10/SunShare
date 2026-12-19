@@ -14,6 +14,7 @@ import { MemberInstallationsPage } from './pages/member/MemberInstallationsPage'
 import { CommunityBoardPage } from './pages/shared/CommunityBoardPage';
 import { CommunityInsightsPage } from './pages/shared/CommunityInsightsPage';
 import { PredictionsPage } from './pages/shared/PredictionsPage';
+import { ProfilePage } from './pages/shared/ProfilePage';
 import { ManagerOverview } from './pages/manager/ManagerOverview';
 import { ManagerReadingsPage } from './pages/manager/ManagerReadingsPage';
 import { ManagerAnomaliesPage } from './pages/manager/ManagerAnomaliesPage';
@@ -37,6 +38,7 @@ function WorkspaceRoutes() {
       <AppShell>
         <Routes>
           <Route index element={<WorkspaceHome />} />
+          <Route path="profile" element={<ProfilePage />} />
           {user?.role === 'MEMBER' && (
             <>
               <Route path="readings" element={<MemberReadingsPage />} />

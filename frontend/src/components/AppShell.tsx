@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Settings2,
   Sparkles,
+  User,
   X,
   Zap,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app/insights', label: 'Community Insights', icon: BarChart3 },
     { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
     { to: '/app/community-posts', label: 'Opportunity Board', icon: MessageSquare },
+    { to: '/app/profile', label: 'My Profile', icon: User },
   ],
   COMMUNITY_MANAGER: [
     { to: '/app', label: 'Coordinator Overview', icon: LayoutDashboard, end: true },
@@ -54,12 +56,14 @@ const navByRole: Record<Role, NavItem[]> = {
     { to: '/app/community-posts', label: 'Opportunity Board', icon: MessageSquare },
     { to: '/app/community', label: 'Community & Members', icon: Settings2 },
     { to: '/app/reports', label: 'Reports', icon: FileBarChart },
+    { to: '/app/profile', label: 'My Profile', icon: User },
   ],
   PLATFORM_ADMIN: [
     { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/app/communities', label: 'Communities', icon: Building2 },
     { to: '/app/pending-requests', label: 'Pending Requests', icon: Clock },
     { to: '/app/predictions', label: 'Predictions', icon: Sparkles },
+    { to: '/app/profile', label: 'My Profile', icon: User },
   ],
 };
 
@@ -75,6 +79,7 @@ const routeTitles: Record<string, string> = {
   '/app/anomalies': 'Data-Quality Alerts',
   '/app/community': 'Community & Members',
   '/app/reports': 'Reports',
+  '/app/profile': 'My Profile',
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -362,7 +367,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {user.personalEmail && (
                     <p className="text-xs text-[#64748B]">Email: {user.personalEmail}</p>
                   )}
-                  <div className="pt-2 border-t border-[#E2E8F0]">
+                  <div className="pt-2 border-t border-[#E2E8F0] space-y-2">
+                    <Link
+                      to="/app/profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center justify-center gap-2 w-full h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#101828] hover:bg-[#EFF6FF] hover:text-[#0754C8] transition-colors"
+                    >
+                      <User className="w-3.5 h-3.5" />
+                      View &amp; Edit Profile
+                    </Link>
                     <Button variant="secondary" size="sm" className="w-full" onClick={handleLogout}>
                       <LogOut className="w-3.5 h-3.5" />
                       Sign out

@@ -67,7 +67,17 @@ export function LoginPage() {
       showToast('Signed in to SunShare', 'success');
       navigate('/app', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in failed');
+      const msg = err instanceof Error ? err.message : 'Sign-in failed';
+      if (
+        msg.includes('auth/invalid-credential') ||
+        msg.includes('auth/wrong-password') ||
+        msg.includes('auth/user-not-found') ||
+        msg.includes('auth/invalid-email')
+      ) {
+        setError('You entered wrong credentials');
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }

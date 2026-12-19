@@ -34,6 +34,15 @@ public class CommunityPost {
     @Enumerated(EnumType.STRING)
     private PostCategory category;
 
+    @Column(name = "purchase_type")
+    private String purchaseType;
+
+    @Column(name = "member_led_negotiation")
+    private Boolean memberLedNegotiation;
+
+    @Column(name = "initiative_detail")
+    private String initiativeDetail;
+
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private PostStatus status = PostStatus.PENDING;

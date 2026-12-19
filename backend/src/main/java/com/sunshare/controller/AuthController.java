@@ -45,6 +45,11 @@ public class AuthController {
         return ResponseEntity.ok(authService.completeProfile(request));
     }
 
+    @PutMapping("/profile")
+    public ResponseEntity<UserProfileResponse> updateProfile(@Valid @RequestBody CompleteProfileRequest request) {
+        return ResponseEntity.ok(authService.completeProfile(request));
+    }
+
     @GetMapping("/me")
     public ResponseEntity<UserProfileResponse> me() {
         return ResponseEntity.ok(authService.getCurrentProfile());

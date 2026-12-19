@@ -105,6 +105,7 @@ export function ForecastCard({
   }));
 
   const showBarLabels = horizon <= 6;
+  const hasProductionForecast = chartData.some((d) => Number(d.predictedGenerationKwh) > 0);
 
   return (
     <Card>
@@ -146,7 +147,12 @@ export function ForecastCard({
         ) : error ? (
           <p className="text-xs text-[#64748B]">{error}</p>
         ) : !data || chartData.length === 0 ? (
-          <p className="text-xs text-[#64748B]">No forecast points available yet.</p>
+          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center space-y-1.5">
+            <p className="text-sm font-semibold text-[#101828]">No Energy Records Available Yet</p>
+            <p className="text-xs text-[#64748B]">
+              Predictions appear once approved energy readings are recorded for this scope.
+            </p>
+          </div>
         ) : (
           <>
             <div className="h-80 w-full">
@@ -212,27 +218,29 @@ export function ForecastCard({
                     }}
                   />
 
-                  <Bar
-                    dataKey="predictedGenerationKwh"
-                    name="Predicted Generation"
-                    fill={`url(#genGrad-${uid})`}
-                    radius={[8, 8, 0, 0]}
-                    maxBarSize={48}
-                  >
-                    {showBarLabels && (
-                      <LabelList
-                        dataKey="predictedGenerationKwh"
-                        position="insideTop"
-                        fill="#FFFFFF"
-                        fontSize={10.5}
-                        fontWeight={700}
-                        offset={8}
-                        formatter={(v: number) =>
-                          Number(v) >= 1000 ? `${(Number(v) / 1000).toFixed(1)}k` : Number(v).toFixed(1)
-                        }
-                      />
-                    )}
-                  </Bar>
+                  {hasProductionForecast && (
+                    <Bar
+                      dataKey="predictedGenerationKwh"
+                      name="Predicted Generation"
+                      fill={`url(#genGrad-${uid})`}
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={48}
+                    >
+                      {showBarLabels && (
+                        <LabelList
+                          dataKey="predictedGenerationKwh"
+                          position="insideTop"
+                          fill="#FFFFFF"
+                          fontSize={10.5}
+                          fontWeight={700}
+                          offset={8}
+                          formatter={(v: number) =>
+                            Number(v) >= 1000 ? `${(Number(v) / 1000).toFixed(1)}k` : Number(v).toFixed(1)
+                          }
+                        />
+                      )}
+                    </Bar>
+                  )}
 
                   <Bar
                     dataKey="predictedConsumptionKwh"
@@ -287,10 +295,12 @@ export function ForecastCard({
 
             {/* Clean Custom Legend */}
             <div className="flex flex-wrap items-center justify-center gap-6 pt-1 text-xs font-medium text-[#101828]">
-              <span className="inline-flex items-center gap-2">
-                <span className="w-4 h-3 rounded-xs bg-[#16A34A]" />
-                Predicted Generation
-              </span>
+              {hasProductionForecast && (
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-4 h-3 rounded-xs bg-[#16A34A]" />
+                  Predicted Generation
+                </span>
+              )}
               <span className="inline-flex items-center gap-2">
                 <span className="w-4 h-3 rounded-xs bg-[#2563EB]" />
                 Predicted Consumption

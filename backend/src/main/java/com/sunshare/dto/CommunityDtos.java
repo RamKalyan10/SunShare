@@ -65,6 +65,7 @@ public class CommunityDtos {
         private String description;
         private Integer approxResidences;
         private Integer numBlocks;
+        private Boolean isPublic;
     }
 
     @Data
@@ -82,6 +83,7 @@ public class CommunityDtos {
         private String description;
         private Integer approxResidences;
         private Integer numBlocks;
+        private Boolean isPublic;
         private CommunityStatus status;
         private LocalDateTime createdAt;
     }

@@ -96,6 +96,7 @@ export interface CommunityResponse {
   description: string | null;
   approxResidences: number | null;
   numBlocks: number | null;
+  isPublic?: boolean;
   status: CommunityStatus;
   createdAt: string;
 }
@@ -110,6 +111,7 @@ export interface CommunityRegistrationRequest {
   description?: string;
   approxResidences?: number;
   numBlocks?: number;
+  isPublic?: boolean;
 }
 
 export type CommunityUpdateRequest = CommunityRegistrationRequest;
@@ -425,6 +427,9 @@ export interface CommunityPostRequest {
   title: string;
   description: string;
   category: PostCategory;
+  purchaseType?: string;
+  memberLedNegotiation?: boolean;
+  initiativeDetail?: string;
 }
 
 export interface CommunityPostResponse {
@@ -435,6 +440,9 @@ export interface CommunityPostResponse {
   title: string;
   description: string;
   category: PostCategory;
+  purchaseType?: string | null;
+  memberLedNegotiation?: boolean | null;
+  initiativeDetail?: string | null;
   status: PostStatus;
   createdAt: string;
 }

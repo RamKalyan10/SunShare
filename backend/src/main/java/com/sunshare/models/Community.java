@@ -42,6 +42,10 @@ public class Community {
     @Builder.Default
     private CommunityStatus status = CommunityStatus.PENDING;
 
+    @Column(name = "is_public")
+    @Builder.Default
+    private Boolean isPublic = true;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

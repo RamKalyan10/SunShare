@@ -1,9 +1,27 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Info, Plus, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  BookOpen,
+  CheckCircle2,
+  Info,
+  Leaf,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import type { CommunityPostResponse, PostCategory, PostStatus } from '../../types/api';
+import type {
+  CommunityInsightResponse,
+  CommunityPostResponse,
+  InstallationSummaryPoint,
+  PostCategory,
+  PostStatus,
+} from '../../types/api';
 import {
   Button,
   Card,
@@ -27,6 +45,32 @@ const CATEGORIES: Array<'ALL' | PostCategory> = [
   'SUSTAINABILITY',
 ];
 
+const CATEGORY_DETAIL_CONFIG: Record<
+  Exclude<PostCategory, 'GROUP_PURCHASE'>,
+  { label: string; placeholder: string; presets: string[] }
+> = {
+  SOLAR_INTEREST: {
+    label: 'Target System & Mounting Type',
+    placeholder: 'e.g. 5 kW · Individual Rooftop',
+    presets: ['3 kW · Rooftop Solar', '5 kW · Rooftop Solar', 'Shared Block Array'],
+  },
+  AWARENESS: {
+    label: 'Session Format & Topic',
+    placeholder: 'e.g. In-Person Workshop · Inverter & Panel Care',
+    presets: ['In-Person Workshop', 'Online Q&A Session', 'Community Guide'],
+  },
+  ENERGY_SAVING: {
+    label: 'Saving Strategy & Target',
+    placeholder: 'e.g. Peak Load Shifting · ~15% monthly reduction',
+    presets: ['Peak Load Shifting', 'EV & Geyser Scheduling', 'Common Area LED/HVAC'],
+  },
+  SUSTAINABILITY: {
+    label: 'Initiative Scope & Focus',
+    placeholder: 'e.g. Community-wide Drive · Solar Common Lighting',
+    presets: ['Community-wide Drive', 'Block-level Program', 'Green Common Areas'],
+  },
+};
+
 export function CommunityBoardPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -42,20 +86,35 @@ export function CommunityBoardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [insight, setInsight] = useState<CommunityInsightResponse | null>(null);
+  const [installations, setInstallations] = useState<InstallationSummaryPoint[]>([]);
+
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<PostCategory>('SOLAR_INTEREST');
+  const [purchaseType, setPurchaseType] = useState<'GROUP_INSTALLATION' | 'VIRTUAL_METER_INSTALLATION'>(
+    'GROUP_INSTALLATION'
+  );
+  const [memberLedNegotiation, setMemberLedNegotiation] = useState(false);
+  const [initiativeDetail, setInitiativeDetail] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getCommunityPosts(statusFilter || undefined, page, 20);
+      const [res, insightRes, instRes] = await Promise.all([
+        api.getCommunityPosts(statusFilter || undefined, page, 20),
+        api.getCommunityInsights().catch(() => null),
+        api.getInstallationInsights().catch(() => []),
+      ]);
       setPosts(res.content);
       setTotalPages(res.totalPages);
       setTotalElements(res.totalElements);
+      setInsight(insightRes);
+      setInstallations(instRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load community posts');
     } finally {
@@ -75,19 +134,46 @@ export function CommunityBoardPage() {
         !q ||
         p.title.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
-        p.authorName.toLowerCase().includes(q);
+        p.authorName.toLowerCase().includes(q) ||
+        (p.initiativeDetail && p.initiativeDetail.toLowerCase().includes(q));
       return matchesCat && matchesQ;
     });
   }, [posts, categoryFilter, search]);
 
+  const totalInstalledKw = useMemo(
+    () => installations.reduce((acc, item) => acc + Number(item.capacityKw || 0), 0),
+    [installations]
+  );
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
+    if (category === 'GROUP_PURCHASE' && !memberLedNegotiation) {
+      setFormError(
+        'Please confirm that negotiations and vendor coordination will be handled directly by the participating members.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await api.createCommunityPost({ title: title.trim(), description: description.trim(), category });
+      await api.createCommunityPost({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        purchaseType: category === 'GROUP_PURCHASE' ? purchaseType : undefined,
+        memberLedNegotiation: category === 'GROUP_PURCHASE' ? memberLedNegotiation : undefined,
+        initiativeDetail:
+          category !== 'GROUP_PURCHASE' && initiativeDetail.trim()
+            ? initiativeDetail.trim()
+            : undefined,
+      });
       setOpen(false);
       setTitle('');
       setDescription('');
+      setInitiativeDetail('');
+      setMemberLedNegotiation(false);
       showToast(
         isManager ? 'Announcement published to Opportunity Board' : 'Post submitted for Coordinator review',
         'success'
@@ -104,6 +190,12 @@ export function CommunityBoardPage() {
     await load();
   };
 
+  const openModalForCategory = (presetCat?: PostCategory) => {
+    if (presetCat) setCategory(presetCat);
+    setFormError(null);
+    setOpen(true);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -115,7 +207,10 @@ export function CommunityBoardPage() {
               : 'Discover shared solar interest, group purchases, and energy-saving initiatives.'}
           </p>
         </div>
-        <Button variant="lime" onClick={() => setOpen(true)}>
+        <Button
+          variant="lime"
+          onClick={() => openModalForCategory(categoryFilter === 'ALL' ? 'SOLAR_INTEREST' : categoryFilter)}
+        >
           <Plus className="w-4 h-4" />
           New Post
         </Button>
@@ -180,6 +275,175 @@ export function CommunityBoardPage() {
         </div>
       </div>
 
+      {/* Category-Specific Data & Encouragement Panel */}
+      {categoryFilter === 'SOLAR_INTEREST' && insight && (
+        <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] via-white to-[#F0FDF4] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-xl bg-[#0754C8] text-white flex items-center justify-center shrink-0">
+                <Sun className="w-5 h-5" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-[#101828]">
+                  Why Join Solar in Your Community?
+                </h2>
+                <p className="text-xs text-[#475467]">
+                  {insight.activeProsumersCount} residents are already generating clean solar power
+                  across {installations.length} approved installation(s).
+                </p>
+              </div>
+            </div>
+            {!isManager && (
+              <Link
+                to="/app/installations"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#0754C8] text-white text-xs font-semibold hover:bg-[#082C65] transition-colors"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Register Solar Installation
+              </Link>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl bg-white border border-[#E2E8F0] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Active Prosumers
+              </p>
+              <p className="mt-1 text-xl font-bold font-mono-num text-[#082C65]">
+                {insight.activeProsumersCount}{' '}
+                <span className="text-xs font-normal text-[#64748B]">
+                  / {insight.activeProsumersCount + insight.consumersCount} members
+                </span>
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-[#E2E8F0] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Installed Capacity
+              </p>
+              <p className="mt-1 text-xl font-bold font-mono-num text-[#16A34A]">
+                {totalInstalledKw.toLocaleString(undefined, { maximumFractionDigits: 1 })} kW
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-[#E2E8F0] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Community Generation
+              </p>
+              <p className="mt-1 text-xl font-bold font-mono-num text-[#0754C8]">
+                {insight.totalApprovedGenerationKwh.toLocaleString()} kWh
+              </p>
+            </div>
+            <div className="rounded-xl bg-white border border-[#E2E8F0] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Self-Consumed Clean Power
+              </p>
+              <p className="mt-1 text-xl font-bold font-mono-num text-[#101828]">
+                {insight.estimatedSelfConsumptionKwh.toLocaleString()} kWh
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {categoryFilter === 'GROUP_PURCHASE' && (
+        <div className="rounded-2xl border border-[#CBD5E1] bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-9 h-9 rounded-xl bg-[#EAF3FF] text-[#0754C8] flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">
+                Group Installation &amp; Virtual Meter Coordination
+              </h2>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Compare <strong>Group Installation</strong> (shared physical/rooftop bulk purchase)
+                and <strong>Virtual Meter Installation</strong> (shared net-metering allocation).
+                All vendor quotes and negotiations are handled directly by the participating members.
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => openModalForCategory('GROUP_PURCHASE')}>
+            Start Group Request
+          </Button>
+        </div>
+      )}
+
+      {categoryFilter === 'ENERGY_SAVING' && insight && (
+        <div className="rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4]/70 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-9 h-9 rounded-xl bg-[#16A34A] text-white flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">
+                Community Energy Saving Benchmark
+              </h2>
+              <p className="text-xs text-[#475467] mt-0.5">
+                Total approved community consumption is{' '}
+                <strong className="font-mono-num">
+                  {insight.totalApprovedConsumptionKwh.toLocaleString()} kWh
+                </strong>
+                . Shifting EV charging, water heaters, and laundry to midday solar hours helps lower
+                grid draw.
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => openModalForCategory('ENERGY_SAVING')}>
+            Share Saving Tip
+          </Button>
+        </div>
+      )}
+
+      {categoryFilter === 'AWARENESS' && (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#0754C8] flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">
+                Workshops, Maintenance &amp; Solar Literacy
+              </h2>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Organize panel cleaning demos, inverter health checkups, or net-metering Q&amp;A
+                sessions for residents exploring solar.
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => openModalForCategory('AWARENESS')}>
+            Propose Session
+          </Button>
+        </div>
+      )}
+
+      {categoryFilter === 'SUSTAINABILITY' && insight && (
+        <div className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5]/60 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-9 h-9 rounded-xl bg-[#059669] text-white flex items-center justify-center shrink-0">
+              <Leaf className="w-4 h-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">
+                Community Sustainability Drives
+              </h2>
+              <p className="text-xs text-[#475467] mt-0.5">
+                Your community has recorded{' '}
+                <strong className="font-mono-num">
+                  {insight.totalApprovedGenerationKwh.toLocaleString()} kWh
+                </strong>{' '}
+                of clean solar generation with{' '}
+                <strong className="font-mono-num">
+                  {insight.readingCompletenessPercent.toFixed(0)}%
+                </strong>{' '}
+                reporting completeness.
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => openModalForCategory('SUSTAINABILITY')}>
+            Launch Drive
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <SkeletonRows rows={4} />
       ) : error ? (
@@ -195,10 +459,30 @@ export function CommunityBoardPage() {
             {filteredPosts.map((post) => (
               <Card key={post.id} className="p-5 flex flex-col justify-between gap-4">
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[#EAF3FF] text-[#0754C8]">
-                      {post.category.replaceAll('_', ' ')}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono-num text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[#EAF3FF] text-[#0754C8]">
+                        {post.category.replaceAll('_', ' ')}
+                      </span>
+                      {post.purchaseType && (
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[#F1F5F9] text-[#334155]">
+                          {post.purchaseType === 'VIRTUAL_METER_INSTALLATION'
+                            ? 'Virtual Meter Installation'
+                            : 'Group Installation'}
+                        </span>
+                      )}
+                      {post.memberLedNegotiation && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[#ECFDF5] text-[#065F46]">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Member-led Negotiation
+                        </span>
+                      )}
+                      {post.initiativeDetail && (
+                        <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475467]">
+                          {post.initiativeDetail}
+                        </span>
+                      )}
+                    </div>
                     <StatusBadge status={post.status} />
                   </div>
                   <h3 className="mt-3 text-base font-bold text-[#101828]">{post.title}</h3>
@@ -256,13 +540,23 @@ export function CommunityBoardPage() {
 
       <Modal open={open} title="Publish Opportunity Post" onClose={() => setOpen(false)}>
         <form onSubmit={handleCreate} className="space-y-4">
+          {formError && (
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 text-xs font-medium text-[#991B1B]">
+              {formError}
+            </div>
+          )}
+
           <div>
             <label htmlFor="post-cat" className={labelClass}>Category</label>
             <select
               id="post-cat"
               className={inputClass}
               value={category}
-              onChange={(e) => setCategory(e.target.value as PostCategory)}
+              onChange={(e) => {
+                setCategory(e.target.value as PostCategory);
+                setInitiativeDetail('');
+                setFormError(null);
+              }}
             >
               <option value="SOLAR_INTEREST">SOLAR_INTEREST</option>
               <option value="GROUP_PURCHASE">GROUP_PURCHASE</option>
@@ -271,6 +565,70 @@ export function CommunityBoardPage() {
               <option value="SUSTAINABILITY">SUSTAINABILITY</option>
             </select>
           </div>
+
+          {category === 'GROUP_PURCHASE' ? (
+            <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+              <div>
+                <label htmlFor="post-purchase-type" className={labelClass}>
+                  Installation / Purchase Type *
+                </label>
+                <select
+                  id="post-purchase-type"
+                  className={inputClass}
+                  value={purchaseType}
+                  onChange={(e) =>
+                    setPurchaseType(
+                      e.target.value as 'GROUP_INSTALLATION' | 'VIRTUAL_METER_INSTALLATION'
+                    )
+                  }
+                >
+                  <option value="GROUP_INSTALLATION">Group Installation (Shared/Bulk Rooftop)</option>
+                  <option value="VIRTUAL_METER_INSTALLATION">
+                    Virtual Meter Installation (Shared Net-Metering)
+                  </option>
+                </select>
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-[#334155] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={memberLedNegotiation}
+                  onChange={(e) => setMemberLedNegotiation(e.target.checked)}
+                  className="mt-0.5 rounded border-[#CBD5E1] text-[#0754C8] focus:ring-[#0754C8]"
+                />
+                <span>
+                  I confirm that vendor pricing, quotes, and negotiations will be handled directly by
+                  the participating members who want this group installation.
+                </span>
+              </label>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="post-detail" className={labelClass}>
+                {CATEGORY_DETAIL_CONFIG[category].label}
+              </label>
+              <input
+                id="post-detail"
+                className={inputClass}
+                value={initiativeDetail}
+                onChange={(e) => setInitiativeDetail(e.target.value)}
+                placeholder={CATEGORY_DETAIL_CONFIG[category].placeholder}
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {CATEGORY_DETAIL_CONFIG[category].presets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setInitiativeDetail(preset)}
+                    className="px-2.5 py-1 rounded-lg bg-[#F1F5F9] hover:bg-[#EAF3FF] text-[11px] font-medium text-[#475467] hover:text-[#0754C8] cursor-pointer transition-colors"
+                  >
+                    + {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <label htmlFor="post-title" className={labelClass}>Title *</label>
             <input

@@ -42,6 +42,7 @@ export function ManagerMembersPage() {
     description: '',
     approxResidences: undefined,
     numBlocks: undefined,
+    isPublic: true,
   });
   const [profileSaved, setProfileSaved] = useState<string | null>(null);
 
@@ -105,6 +106,7 @@ export function ManagerMembersPage() {
         description: profile.description || '',
         approxResidences: profile.approxResidences ?? undefined,
         numBlocks: profile.numBlocks ?? undefined,
+        isPublic: profile.isPublic ?? true,
       });
       if (rPage.content.length > 0) {
         setResidenceId((prev) => prev || String(rPage.content[0].id));
@@ -403,6 +405,40 @@ export function ManagerMembersPage() {
                   value={profileForm.description}
                   onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[#101828]">
+                      Public Directory Visibility
+                    </p>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      {profileForm.isPublic !== false
+                        ? 'Public — your community is listed under Active Residential Communities on the home page.'
+                        : 'Private — your community is hidden from the public home page directory.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={profileForm.isPublic !== false}
+                    onClick={() =>
+                      setProfileForm({
+                        ...profileForm,
+                        isPublic: profileForm.isPublic === false,
+                      })
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      profileForm.isPublic !== false ? 'bg-[#0754C8]' : 'bg-[#CBD5E1]'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                        profileForm.isPublic !== false ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
             </div>
             <div className="flex justify-end">

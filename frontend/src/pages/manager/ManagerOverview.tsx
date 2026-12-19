@@ -4,7 +4,6 @@ import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Sun, Zap } from 'luc
 import { api } from '../../lib/api';
 import type {
   CommunityInsightResponse,
-  EmissionReportResponse,
   InstallationSummaryPoint,
   MonthlyTrendPoint,
   ReadingResponse,
@@ -15,10 +14,8 @@ import { KpiInfographicCard } from '../../components/infographics/KpiInfographic
 import { MinimalTrendChart } from '../../components/infographics/MinimalTrendChart';
 import { SegmentedDonutChart } from '../../components/infographics/SegmentedDonutChart';
 import { ConcentricUtilizationRings } from '../../components/infographics/ConcentricUtilizationRings';
-import { SolarActivityHeatmap } from '../../components/infographics/SolarActivityHeatmap';
 import { TopInstallationsCard } from '../../components/infographics/TopInstallationsCard';
 import { SegmentedPerformanceBar } from '../../components/infographics/SegmentedPerformanceBar';
-import { SustainabilityImpactCard } from '../../components/infographics/SustainabilityImpactCard';
 
 export function ManagerOverview() {
   const [from, setFrom] = useState('');
@@ -27,7 +24,6 @@ export function ManagerOverview() {
   const [monthly, setMonthly] = useState<MonthlyTrendPoint[]>([]);
   const [installations, setInstallations] = useState<InstallationSummaryPoint[]>([]);
   const [readings, setReadings] = useState<ReadingResponse[]>([]);
-  const [report, setReport] = useState<EmissionReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,18 +31,16 @@ export function ManagerOverview() {
     setLoading(true);
     setError(null);
     try {
-      const [c, m, i, rRes, repRes] = await Promise.all([
+      const [c, m, i, rRes] = await Promise.all([
         api.getCommunityInsights(from || undefined, to || undefined),
         api.getMonthlyTrends(from || undefined, to || undefined),
         api.getInstallationInsights(),
         api.getReadings(undefined, 0, 30).catch(() => null),
-        api.getEmissionReport(from || undefined, to || undefined).catch(() => null),
       ]);
       setInsight(c);
       setMonthly(m);
       setInstallations(i);
       setReadings(rRes?.content ?? []);
-      setReport(repRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load coordinator overview');
     } finally {
@@ -194,7 +188,7 @@ export function ManagerOverview() {
         </Card>
       </div>
 
-      {/* Lower Row: Utilization Rings (4) + Solar Activity Heatmap (4) + Top Installations (4) */}
+      {/* Lower Row: Utilization Rings (4) + Reading Verification Performance (4) + Top Installations (4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-4">
           <CardHeader>
@@ -230,33 +224,6 @@ export function ManagerOverview() {
 
         <Card className="lg:col-span-4">
           <CardHeader>
-            <CardTitle>Solar &amp; Meter Activity</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <SolarActivityHeatmap readings={readings} />
-          </CardBody>
-        </Card>
-
-        <Card className="lg:col-span-4">
-          <CardHeader>
-            <CardTitle>Top Solar Installations</CardTitle>
-            <Link
-              to="/app/installations"
-              className="text-xs font-semibold text-[#0754C8] hover:underline"
-            >
-              Manage →
-            </Link>
-          </CardHeader>
-          <CardBody>
-            <TopInstallationsCard installations={installations} />
-          </CardBody>
-        </Card>
-      </div>
-
-      {/* Bottom Row: Segmented Reading Performance (6) + Sustainability Impact (6) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-6">
-          <CardHeader>
             <CardTitle>Reading Verification Performance</CardTitle>
           </CardHeader>
           <CardBody>
@@ -275,26 +242,18 @@ export function ManagerOverview() {
           </CardBody>
         </Card>
 
-        <Card className="lg:col-span-6">
+        <Card className="lg:col-span-4">
           <CardHeader>
-            <CardTitle>Sustainability Impact</CardTitle>
-            <Link to="/app/reports" className="text-xs font-semibold text-[#0754C8] hover:underline">
-              Export Reports →
+            <CardTitle>Top Solar Installations</CardTitle>
+            <Link
+              to="/app/installations"
+              className="text-xs font-semibold text-[#0754C8] hover:underline"
+            >
+              Manage →
             </Link>
           </CardHeader>
           <CardBody>
-            <SustainabilityImpactCard
-              generationKwh={insight.totalApprovedGenerationKwh}
-              sharedOrSelfConsumedKwh={insight.estimatedSelfConsumptionKwh}
-              avoidedCo2Kg={report?.estimatedAvoidedEmissionsKgCo2 ?? null}
-              emissionFactorLabel={
-                report?.emissionFactorKgPerKwh
-                  ? `${report.emissionFactorKgPerKwh} kg CO₂/kWh (${report.emissionFactorSource})`
-                  : undefined
-              }
-              completenessPercent={insight.readingCompletenessPercent}
-              disclaimer={report?.methodologyDisclosure}
-            />
+            <TopInstallationsCard installations={installations} />
           </CardBody>
         </Card>
       </div>
