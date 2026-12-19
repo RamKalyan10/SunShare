@@ -91,6 +91,7 @@ public class InsightDtos {
         private String purchaseType;
         private Boolean memberLedNegotiation;
         private String initiativeDetail;
+        private String contactPhone;
     }
 
     @Data
@@ -116,6 +117,7 @@ public class InsightDtos {
         private String purchaseType;
         private Boolean memberLedNegotiation;
         private String initiativeDetail;
+        private String contactPhone;
         private PostStatus status;
         private LocalDateTime createdAt;
     }

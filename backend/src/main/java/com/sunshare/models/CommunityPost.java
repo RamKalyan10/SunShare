@@ -43,6 +43,9 @@ public class CommunityPost {
     @Column(name = "initiative_detail")
     private String initiativeDetail;
 
+    @Column(name = "contact_phone")
+    private String contactPhone;
+
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private PostStatus status = PostStatus.PENDING;

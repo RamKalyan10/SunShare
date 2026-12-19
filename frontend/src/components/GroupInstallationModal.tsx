@@ -208,7 +208,7 @@ export function GroupInstallationModal({
               value={inverterBrand}
               onChange={(e) => setInverterBrand(e.target.value)}
             >
-              <option value="">Select inverter type...</option>
+              <option value="">Select inverter...</option>
               <option value="String Inverter">String Inverter</option>
               <option value="Microinverter">Microinverter</option>
               <option value="Hybrid Inverter">Hybrid Inverter</option>

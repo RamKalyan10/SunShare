@@ -430,6 +430,7 @@ export interface CommunityPostRequest {
   purchaseType?: string;
   memberLedNegotiation?: boolean;
   initiativeDetail?: string;
+  contactPhone?: string;
 }
 
 export interface CommunityPostResponse {
@@ -443,6 +444,7 @@ export interface CommunityPostResponse {
   purchaseType?: string | null;
   memberLedNegotiation?: boolean | null;
   initiativeDetail?: string | null;
+  contactPhone?: string | null;
   status: PostStatus;
   createdAt: string;
 }

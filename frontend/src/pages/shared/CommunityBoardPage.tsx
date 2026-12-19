@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Info,
   Leaf,
+  Phone,
   Plus,
   Search,
   Sparkles,
@@ -98,6 +99,7 @@ export function CommunityBoardPage() {
   );
   const [memberLedNegotiation, setMemberLedNegotiation] = useState(false);
   const [initiativeDetail, setInitiativeDetail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -168,11 +170,13 @@ export function CommunityBoardPage() {
           category !== 'GROUP_PURCHASE' && initiativeDetail.trim()
             ? initiativeDetail.trim()
             : undefined,
+        contactPhone: contactPhone.trim() || undefined,
       });
       setOpen(false);
       setTitle('');
       setDescription('');
       setInitiativeDetail('');
+      setContactPhone('');
       setMemberLedNegotiation(false);
       showToast(
         isManager ? 'Announcement published to Opportunity Board' : 'Post submitted for Coordinator review',
@@ -192,6 +196,7 @@ export function CommunityBoardPage() {
 
   const openModalForCategory = (presetCat?: PostCategory) => {
     if (presetCat) setCategory(presetCat);
+    setContactPhone((prev) => prev || user?.phone || '');
     setFormError(null);
     setOpen(true);
   };
@@ -490,10 +495,21 @@ export function CommunityBoardPage() {
                 </div>
 
                 <div className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-[#64748B]">
-                    By <strong className="text-[#101828]">{post.authorName}</strong> ·{' '}
-                    {new Date(post.createdAt).toLocaleDateString()}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64748B]">
+                    <span>
+                      By <strong className="text-[#101828]">{post.authorName}</strong> ·{' '}
+                      {new Date(post.createdAt).toLocaleDateString()}
+                    </span>
+                    {post.contactPhone && (
+                      <a
+                        href={`tel:${post.contactPhone}`}
+                        className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#0754C8] hover:underline"
+                      >
+                        <Phone className="w-3 h-3" />
+                        {post.contactPhone}
+                      </a>
+                    )}
+                  </div>
                   {isManager && (
                     <div className="flex items-center gap-1.5">
                       {post.status !== 'APPROVED' && (
@@ -648,6 +664,19 @@ export function CommunityBoardPage() {
               className={textareaClass}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="post-phone" className={labelClass}>
+              Contact Mobile Number (for direct member communication)
+            </label>
+            <input
+              id="post-phone"
+              type="tel"
+              className={inputClass}
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="+91 98765 43210 (optional)"
             />
           </div>
           <div className="flex justify-end gap-2">

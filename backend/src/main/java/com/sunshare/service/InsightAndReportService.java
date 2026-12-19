@@ -264,6 +264,7 @@ public class InsightAndReportService {
                 .purchaseType(req.getPurchaseType() != null && !req.getPurchaseType().isBlank() ? req.getPurchaseType().trim() : null)
                 .memberLedNegotiation(req.getMemberLedNegotiation())
                 .initiativeDetail(req.getInitiativeDetail() != null && !req.getInitiativeDetail().isBlank() ? req.getInitiativeDetail().trim() : null)
+                .contactPhone(req.getContactPhone() != null && !req.getContactPhone().isBlank() ? req.getContactPhone().trim() : null)
                 .status(current.getRole() == Role.COMMUNITY_MANAGER ? PostStatus.APPROVED : PostStatus.PENDING)
                 .build();
 
@@ -557,6 +558,7 @@ public class InsightAndReportService {
                 .purchaseType(p.getPurchaseType())
                 .memberLedNegotiation(p.getMemberLedNegotiation())
                 .initiativeDetail(p.getInitiativeDetail())
+                .contactPhone(p.getContactPhone())
                 .status(p.getStatus())
                 .createdAt(p.getCreatedAt())
                 .build();
