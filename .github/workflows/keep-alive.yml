@@ -6,11 +6,26 @@ on:
   workflow_dispatch:
 
 jobs:
-  ping:
+  ping-backend:
     runs-on: ubuntu-latest
     steps:
       - name: Ping SunShare Backend
-        run: curl -fsS --max-time 60 https://sunshare-backend.onrender.com/api/public/stats > /dev/null
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 --retry-all-errors --max-time 90 https://sunshare-backend.onrender.com/actuator/health || echo "000")
+          echo "Backend status: $code"
+          if [ "$code" != "200" ]; then
+            echo "::warning::SunShare Backend returned HTTP $code"
+            exit 1
+          fi
 
+  ping-ml:
+    runs-on: ubuntu-latest
+    steps:
       - name: Ping SunShare ML Service
-        run: curl -fsS --max-time 60 https://sunshare-ml-service.onrender.com/health > /dev/null
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 --retry-all-errors --max-time 90 https://sunshare-ml-service.onrender.com/health || echo "000")
+          echo "ML Service status: $code"
+          if [ "$code" != "200" ]; then
+            echo "::warning::SunShare ML Service returned HTTP $code"
+            exit 1
+          fi
