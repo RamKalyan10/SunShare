@@ -11,21 +11,29 @@ jobs:
     steps:
       - name: Ping SunShare Backend
         run: |
-          code=$(curl -sS -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 --retry-all-errors --max-time 90 https://sunshare-backend.onrender.com/actuator/health || echo "000")
-          echo "Backend status: $code"
-          if [ "$code" != "200" ]; then
-            echo "::warning::SunShare Backend returned HTTP $code"
-            exit 1
-          fi
+          for i in $(seq 1 8); do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 https://sunshare-backend.onrender.com/actuator/health || echo "000")
+            echo "Attempt $i: Backend HTTP $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::SunShare Backend did not return HTTP 200 after 8 attempts"
+          exit 1
 
   ping-ml:
     runs-on: ubuntu-latest
     steps:
       - name: Ping SunShare ML Service
         run: |
-          code=$(curl -sS -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 --retry-all-errors --max-time 90 https://sunshare-ml-service.onrender.com/health || echo "000")
-          echo "ML Service status: $code"
-          if [ "$code" != "200" ]; then
-            echo "::warning::SunShare ML Service returned HTTP $code"
-            exit 1
-          fi
+          for i in $(seq 1 8); do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 https://sunshare-ml-service.onrender.com/health || echo "000")
+            echo "Attempt $i: ML Service HTTP $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::SunShare ML Service did not return HTTP 200 after 8 attempts"
+          exit 1
